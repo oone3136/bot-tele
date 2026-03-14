@@ -1,0 +1,11 @@
+docker build -t python-bot-service .
+docker run -d -p 8000:8000 --name my-python-app python-bot-service
+
+## untuk menampilkan container yang berjalan
+docker ps
+## untuk stop container
+docker stop bot-container
+
+## untuk menghapus images
+docker images
+docker rmi bot-python-me

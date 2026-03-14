@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+thefuzz
+python-Levenshtein
+pydantic
+telethon
+httpx
+python-dotenv
