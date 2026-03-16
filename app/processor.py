@@ -15,24 +15,42 @@ def dapatkan_salam_waktu():
     else:
         return "Selamat malam"
 
+from fuzzywuzzy import process
+from datetime import datetime
+
+def dapatkan_salam_waktu():
+    jam = datetime.now().hour
+    if 5 <= jam < 11:
+        return "Selamat Pagi"
+    elif 11 <= jam < 15:
+        return "Selamat Siang"
+    elif 15 <= jam < 18:
+        return "Selamat Sore"
+    else:
+        return "Selamat Malam"
+
 def sapaan_cerdas(teks):
     teks_low = teks.lower().strip()
+    salam_dynamic = dapatkan_salam_waktu()
     
     salam_religi = ["assalamualaikum", "assalamu'alaikum", "asalamualikum", "ass", "salam"]
-  
-    hasil_salam, skor_salam = process.extractOne(teks_low, salam_religi)
-    
+    _, skor_salam = process.extractOne(teks_low, salam_religi)
     if skor_salam > 80:
         return "Wa'alaikumussalam"
 
-    db_sapaan = ["hallo", "hello", "hi", "pagi", "siang", "sore", "malam", "hai"]
-    hasil, skor = process.extractOne(teks_low, db_sapaan)
+    db_waktu = ["pagi", "siang", "sore", "malam"]
+    hasil_waktu, skor_waktu = process.extractOne(teks_low, db_waktu)
     
-    if skor > 80:
-        salam_dynamic = dapatkan_salam_waktu()
+    if skor_waktu > 85:
+        return f"Selamat {hasil_waktu.capitalize()}! Ada yang bisa saya bantu?"
+
+    db_umum = ["hallo", "hello", "hi", "hai", "hey", "p"]
+    _, skor_umum = process.extractOne(teks_low, db_umum)
+    
+    if skor_umum > 80:
         return f"{salam_dynamic}! Ada yang bisa saya bantu?"
     
-    return "Halo! Maaf saya belum mengerti sapaan itu."
+    return "ini bukan sapaan"
 
 def ekstrak_registrasi(teks):
     teks_bersih = re.sub(r'[\.\,:\-\n\r\t]', ' ', teks)

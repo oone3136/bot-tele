@@ -4,38 +4,29 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-# Import internal
 from .processor import sapaan_cerdas, ekstrak_registrasi
 from .routes import telegram
 
-# 1. Definisi Lifespan (Manajemen Startup & Shutdown)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # --- Startup Logic ---
+
     print("[PYTHON] Starting Telethon...")
     await telegram.client.connect()
     
-    # Menjalankan listener di background agar tidak memblock server
     asyncio.create_task(telegram.client.run_until_disconnected())
     print("[PYTHON] Telethon Connected & Listener Active.")
     
-    yield  # Di sini aplikasi FastAPI berjalan
-    
-    # --- Shutdown Logic ---
+    yield  
     print("[PYTHON] Disconnecting Telethon...")
     await telegram.client.disconnect()
 
-# 2. Inisialisasi App (Hanya sekali panggil FastAPI())
 app = FastAPI(title="Unified AI Service", lifespan=lifespan)
 
-# 3. Model Data
 class UserInput(BaseModel):
     text: str
 
-# 4. Daftarkan Router (Dari file terpisah)
 app.include_router(telegram.router)
 
-# 5. Endpoints Utama
 @app.get("/")
 def read_root():
     return {"status": "Python Service is Running", "docs": "/docs"}
