@@ -8,7 +8,15 @@ router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 # Load Config
 api_id = 34612827
 api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
-N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_DEV')
+APP_ENV = os.getenv('APP_ENV', 'development')
+if APP_ENV == 'production':
+    N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_PROD')
+    print("RUNNING IN PRODUCTION MODE")
+else:
+    N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_DEV')
+    print("RUNNING IN DEVELOPMENT MODE")
+
+print(f" Webhook Active: {N8N_WEBHOOK}")
 
 # --- MODELS ---
 class LoginRequest(BaseModel):
@@ -28,21 +36,51 @@ client = TelegramClient('sessions/jasindo', api_id, api_hash)
 # --- LISTENER ---
 @client.on(events.NewMessage(incoming=True))
 async def handle_incoming(event):
-    if event.out: return
+    if event.out:
+        return
+    print("[DEBUG] INCOMING MESSAGE FULL OBJECT:")
+    print(event.message.to_dict())
+
+    reply_to_id = event.reply_to.reply_to_msg_id if event.reply_to else None
     sender = await event.get_sender()
+
     payload = {
         'chatId': str(event.chat_id),
+        'messageId': str(event.id),
         'message': event.text or "",
         'sender_name': getattr(sender, 'first_name', 'User'),
-        'date': str(event.date)
+        'is_reply': str(event.is_reply),
+        'reply_to_id': str(reply_to_id) if reply_to_id else "",
+        'date': str(event.date),
+        'has_media': "false"
     }
+
     async with httpx.AsyncClient(verify=False) as c:
         try:
-            if N8N_WEBHOOK:
+            if event.photo:
+                print("📸 [MEDIA] Detecting photo, downloading...", flush=True)
+                payload['has_media'] = "true"
+
+                # Download ke folder /tmp
+                path = await event.download_media(file='/tmp/')
+
+                try:
+                    with open(path, 'rb') as f:
+                        # Kirim sebagai multipart/form-data
+                        files = {'media': (os.path.basename(path), f, 'image/jpeg')}
+                        r = await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
+                    print(f"[N8N] Webhook Media sent: {r.status_code}", flush=True)
+                finally:
+                    # Hapus file setelah dikirim agar storage tidak penuh
+                    if os.path.exists(path):
+                        os.remove(path)
+            else:
+                # Kirim sebagai JSON biasa jika hanya teks
                 r = await c.post(N8N_WEBHOOK, json=payload, timeout=10)
-                print(f"📡 Sent to N8N: {r.status_code}")
+                print(f"📡 [N8N] Webhook Text sent: {r.status_code}", flush=True)
+
         except Exception as e:
-            print(f"❌ Error N8N: {e}")
+            print(f" [N8N] Error Detail: {type(e).__name__} - {e}", flush=True)
 
 # --- ENDPOINTS ---
 
@@ -70,12 +108,29 @@ async def verify(req: VerifyRequest):
     return {'status': 'login_success'}
 
 @router.post('/send')
-async def send(req: MessageRequest):
+async def send(chat_id: str, message: str):
     try:
-        recipient = int(req.chat_id) if req.chat_id.isdigit() else req.chat_id
+        if chat_id.startswith('@'):
+            recipient = chat_id
+        else:
+            clean_id = chat_id.replace('+', '').replace(' ', '')
+            recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else chat_id
+
         async with client.action(recipient, 'typing'):
-            await asyncio.sleep(random.uniform(1, 3))
-            sent = await client.send_message(recipient, req.message)
-        return {'status': 'sent', 'message_id': sent.id}
+            import random
+            delay = random.uniform(2, 4)
+            await asyncio.sleep(delay)
+
+            sent = await client.send_message(recipient, message)
+
+        return {
+            'status': 'sent',
+            'to': chat_id,
+            'message_id': sent.id,
+            'peer_id': str(sent.peer_id.user_id if hasattr(sent.peer_id, 'user_id') else sent.peer_id),
+            'date': str(sent.date),
+            'delay': delay
+        }
     except Exception as e:
+        print(f"[ERROR] Gagal mengirim pesan: {e}", flush=True)
         return {'status': 'error', 'message': str(e)}
