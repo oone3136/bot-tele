@@ -42,15 +42,15 @@ def sapaan_cerdas(teks):
     hasil_waktu, skor_waktu = process.extractOne(teks_low, db_waktu)
     
     if skor_waktu > 85:
-        return f"Selamat {hasil_waktu.capitalize()}! Ada yang bisa saya bantu?"
+        return f"Selamat {hasil_waktu.capitalize()}"
 
     db_umum = ["hallo", "hello", "hi", "hai", "hey", "p"]
     _, skor_umum = process.extractOne(teks_low, db_umum)
     
     if skor_umum > 80:
-        return f"{salam_dynamic}! Ada yang bisa saya bantu?"
+        return f"{salam_dynamic}"
     
-    return "ini bukan sapaan"
+    return "maaf"
 
 def ekstrak_registrasi(teks):
     teks_bersih = re.sub(r'[\.\,:\-\n\r\t]', ' ', teks)
