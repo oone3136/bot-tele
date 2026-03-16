@@ -19,28 +19,22 @@ def dapatkan_salam_waktu():
 def sapaan_cerdas(teks):
     teks_low = teks.lower().strip()
     
-    # 1. Salam Religi (Prioritas Utama)
     salam_religi = ["assalamualaikum", "assalamu'alaikum", "asalamualikum", "ass", "salam"]
     _, skor_salam = process.extractOne(teks_low, salam_religi)
     if skor_salam > 80:
         return "Wa'alaikumussalam"
 
-    # 2. Cek Sapaan Waktu (Pagi, Siang, Sore, Malam)
-    # Jika user bilang "Pagi", kita balas "Selamat Pagi"
     db_waktu = ["pagi", "siang", "sore", "malam"]
     hasil_waktu, skor_waktu = process.extractOne(teks_low, db_waktu)
     if skor_waktu > 85:
         return f"Selamat {hasil_waktu.capitalize()}"
 
-    # 3. Cek Sapaan Umum (Hallo, Hi, Hai, Hey)
-    # Jika user bilang "Hi", kita balas "Hi" juga + salam waktu
     db_umum = ["hallo", "hello", "hi", "hai", "hey"]
     hasil_umum, skor_umum = process.extractOne(teks_low, db_umum)
     
     if skor_umum > 80:
         salam_jam = dapatkan_salam_waktu()
-        # Logika: Balas sesuai sapaan user + Selamat [Waktu]
-        return f"{hasil_umum.capitalize()}! Selamat {salam_jam}"
+        return f"{hasil_umum.capitalize()}"
     
     return "maaf"
 
