@@ -5,7 +5,6 @@ from pydantic import BaseModel
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
-# Load Config
 api_id = 34612827
 api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
 APP_ENV = os.getenv('APP_ENV', 'development')
@@ -18,7 +17,6 @@ else:
 
 print(f" Webhook Active: {N8N_WEBHOOK}")
 
-# --- MODELS ---
 class LoginRequest(BaseModel):
     phone: str
 
@@ -30,10 +28,8 @@ class MessageRequest(BaseModel):
     chat_id: str
     message: str
 
-# --- INITIALIZATION ---
 client = TelegramClient('sessions/jasindo', api_id, api_hash)
 
-# --- LISTENER ---
 @client.on(events.NewMessage(incoming=True))
 async def handle_incoming(event):
     if event.out:
@@ -61,21 +57,17 @@ async def handle_incoming(event):
                 print("📸 [MEDIA] Detecting photo, downloading...", flush=True)
                 payload['has_media'] = "true"
 
-                # Download ke folder /tmp
                 path = await event.download_media(file='/tmp/')
 
                 try:
                     with open(path, 'rb') as f:
-                        # Kirim sebagai multipart/form-data
                         files = {'media': (os.path.basename(path), f, 'image/jpeg')}
                         r = await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
                     print(f"[N8N] Webhook Media sent: {r.status_code}", flush=True)
                 finally:
-                    # Hapus file setelah dikirim agar storage tidak penuh
                     if os.path.exists(path):
                         os.remove(path)
             else:
-                # Kirim sebagai JSON biasa jika hanya teks
                 r = await c.post(N8N_WEBHOOK, json=payload, timeout=10)
                 print(f"📡 [N8N] Webhook Text sent: {r.status_code}", flush=True)
 
@@ -94,38 +86,38 @@ async def check_status():
 async def login(req: LoginRequest):
     if not client.is_connected():
         await client.connect()
-    # Mengirim kode OTP ke Telegram user
+    
     await client.send_code_request(req.phone)
     return {'status': 'code_sent', 'phone': req.phone}
 
 @router.post('/verify')
 async def verify(req: VerifyRequest):
-    # Verifikasi kode yang dimasukkan user
+    
     await client.sign_in(req.phone, req.code)
-    # Jalankan listener agar bot mulai mendengarkan pesan masuk
+    
     if not asyncio.get_event_loop().is_running():
          asyncio.create_task(client.run_until_disconnected())
     return {'status': 'login_success'}
 
 @router.post('/send')
-async def send(chat_id: str, message: str):
+async def send(req: MessageRequest):
     try:
-        if chat_id.startswith('@'):
-            recipient = chat_id
+        if req.chat_id.startswith('@'):
+            recipient = req.chat_id
         else:
-            clean_id = chat_id.replace('+', '').replace(' ', '')
-            recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else chat_id
+            clean_id = req.chat_id.replace('+', '').replace(' ', '')
+            recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
 
         async with client.action(recipient, 'typing'):
             import random
             delay = random.uniform(2, 4)
             await asyncio.sleep(delay)
 
-            sent = await client.send_message(recipient, message)
+            sent = await client.send_message(recipient, req.message)
 
         return {
             'status': 'sent',
-            'to': chat_id,
+            'to': req.chat_id,
             'message_id': sent.id,
             'peer_id': str(sent.peer_id.user_id if hasattr(sent.peer_id, 'user_id') else sent.peer_id),
             'date': str(sent.date),
