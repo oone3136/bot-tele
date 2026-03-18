@@ -7,6 +7,8 @@ from thefuzz import process
 
 router = APIRouter()
 
+MODEL_DIR = '/code/model_ocr'
+
 reader = easyocr.Reader(['id', 'en'], gpu=False)
 
 def clean_number(text):
