@@ -58,13 +58,13 @@ async def scan_document(image: UploadFile = File(...)):
 
     return {
         "status": "success",
-        "doc_type": doc_type,
-        "sharpness_score": round(sharpness, 2),
-        "is_clear": sharpness > 50,
+        "doc_type": str(doc_type),
+        "sharpness_score": float(sharpness),
+        "is_clear": bool(sharpness > 50),
         "data": {
             "no_invoice": no_invoice,
             "reference_no": no_ref,
-            "total_nominal": total_nominal,
+            "total_nominal": int(total_nominal),
             "beneficiary": "ASURANSI JASA INDONESIA" if "jasa indone" in full_text_lower else None
         },
         "raw_text_preview": full_text[:200] 
