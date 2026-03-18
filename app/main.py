@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 from .processor import sapaan_cerdas, ekstrak_registrasi
 from .routes import telegram
+from ocr import app as ocr_app
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -24,6 +26,8 @@ app = FastAPI(title="Unified AI Service", lifespan=lifespan)
 
 class UserInput(BaseModel):
     text: str
+
+app.include_router(ocr_app.router)
 
 app.include_router(telegram.router)
 

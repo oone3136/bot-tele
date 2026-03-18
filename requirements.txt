@@ -1,9 +1,12 @@
 fastapi
 uvicorn
+flask
+pydantic
+httpx
+easyocr
+opencv-python
+numpy
+telethon
+python-dotenv
 thefuzz
 python-Levenshtein
-pydantic
-telethon
-httpx
-python-dotenv
-fuzzywuzzy
