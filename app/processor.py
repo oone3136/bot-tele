@@ -1,5 +1,5 @@
 from datetime import datetime
-from fuzzywuzzy import process
+from thefuzz import process
 from thefuzz import process
 import re
 

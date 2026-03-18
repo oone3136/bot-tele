@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from .processor import sapaan_cerdas, ekstrak_registrasi
 from .routes import telegram
-from ocr import app as ocr_app
+from .ocr import app as ocr_app
 
 
 @asynccontextmanager
