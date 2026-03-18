@@ -26,6 +26,16 @@ async def scan_document(image: UploadFile = File(...)):
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     sharpness = cv2.Laplacian(gray, cv2.CV_64F).var()
     
+    height, width = img.shape[:2]
+    max_dimension = 1200
+
+    if width > max_dimension or height > max_dimension:
+        if width > height:
+            scaling_factor = max_dimension / width
+        else:
+            scaling_factor = max_dimension / height
+
+    img = cv2.resize(img, None, fx=scaling_factor, fy=scaling_factor, interpolation=cv2.INTER_AREA)
     
     results = reader.readtext(img, detail=0)
     full_text = "\n".join(results)
