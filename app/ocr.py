@@ -8,81 +8,88 @@ import gc
 
 router = APIRouter()
 
-MODEL_DIR = '/code/model_ocr'
-
+# Inisialisasi reader (Global agar tidak reload setiap request)
 reader = easyocr.Reader(['id', 'en'], gpu=False)
 
 def clean_number(text):
-    """Membersihkan teks menjadi angka saja (untuk nominal)"""
-    return int(re.sub(r'[^\d]', '', text)) if re.sub(r'[^\d]', '', text) else 0
+    """Ekstraksi angka saja untuk nominal"""
+    # Menghapus titik ribuan dan koma desimal jika ada di akhir
+    nums = re.findall(r'\d+', text.split(',')[0].replace('.', ''))
+    return int(''.join(nums)) if nums else 0
 
 @router.post("/scan-invoice")
 async def scan_document(image: UploadFile = File(...)):
     img = None
     try:
-    
         contents = await image.read()
         img_array = np.frombuffer(contents, np.uint8)
         img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
 
-        
+        # 1. Image Pre-processing (Resize & Grayscale)
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         sharpness = cv2.Laplacian(gray, cv2.CV_64F).var()
         
         height, width = img.shape[:2]
-        max_dimension = 1200
+        if max(height, width) > 1500:
+            scaling = 1500 / max(height, width)
+            img = cv2.resize(img, None, fx=scaling, fy=scaling, interpolation=cv2.INTER_AREA)
 
-        if width > max_dimension or height > max_dimension:
-            if width > height:
-                scaling_factor = max_dimension / width
-            else:
-                scaling_factor = max_dimension / height
-
-        img = cv2.resize(img, None, fx=scaling_factor, fy=scaling_factor, interpolation=cv2.INTER_AREA)
-        
+        # 2. OCR Extraction
         results = reader.readtext(img, detail=0)
-        full_text = "\n".join(results)
+        full_text = " ".join(results)
         full_text_lower = full_text.lower()
 
-        
-        invoice_match = re.search(r'204\.[\d\./]+', full_text)
-        no_invoice = invoice_match.group(0) if invoice_match else None
+        # --- LOGIKA EKSTRAKSI FLEKSIBEL ---
 
-        
-        ref_match = re.search(r'(?:Reference No\.|Nomor VA|Ref)\s?[:\s]*([\w\d]+)', full_text, re.I)
-        no_ref = ref_match.group(1) if ref_match else None
+        # A. Deteksi Bank / Platform (E-wallet)
+        banks = ["bca", "mandiri", "bni", "bri", "cimb", "permata", "danamon", "bsi", "gopay", "ovo", "dana", "shopeepay"]
+        detected_provider = next((b.upper() for b in banks if b in full_text_lower), "UNKNOWN")
 
-        
-        nominal_matches = re.findall(r'(?:IDR|Rp|Total|Amount)\s?[:\s]*([\d\.,]+)', full_text, re.I)
-        
-        nominal_list = []
-        for n in nominal_matches:
-            
-            base_val = n.split('.')[0] if '.' in n and len(n.split('.')[-1]) == 2 else n
-            nominal_list.append(clean_number(base_val))
-        
-        total_nominal = max(nominal_list) if nominal_list else 0
+        # B. Deteksi Metode (Transfer vs VA vs QRIS)
+        payment_method = "TRANSFER"
+        if any(x in full_text_lower for x in ["virtual account", "no. va", "va:"]):
+            payment_method = "VIRTUAL ACCOUNT"
+        elif "qris" in full_text_lower:
+            payment_method = "QRIS"
 
-        doc_type = "unknown"
-        if "transfer" in full_text_lower or "successful" in full_text_lower:
-            doc_type = "payment_receipt"
-        elif no_invoice or "tagihan" in full_text_lower:
-            doc_type = "invoice"
+        # C. Ekstraksi Nominal (Mencari angka setelah keyword uang)
+        # Regex ini mencari pola angka setelah Rp, IDR, atau kata Total/Amount/Nominal
+        amount_patterns = [
+            r'(?:rp|idr|total|amount|nominal|jumlah|bayar)\s?[:\.]?\s*([\d\.,]{4,})',
+            r'([\d\.,]{4,})\s?(?:rp|idr|berhasil|sukses)'
+        ]
+        
+        found_amounts = []
+        for pattern in amount_patterns:
+            matches = re.findall(pattern, full_text_lower)
+            for m in matches:
+                val = clean_number(m)
+                if val > 500: # Filter noise (angka kecil biasanya bukan nominal bayar)
+                    found_amounts.append(val)
+        
+        # Ambil angka terbesar (biasanya Total Bayar adalah angka terbesar di struk)
+        final_amount = max(found_amounts) if found_amounts else 0
+
+        # D. Deteksi Tipe Dokumen
+        doc_type = "UNKNOWN"
+        if any(x in full_text_lower for x in ["berhasil", "sukses", "success", "receipt", "struk"]):
+            doc_type = "PAYMENT_RECEIPT"
+        elif any(x in full_text_lower for x in ["tagihan", "invoice", "billing"]):
+            doc_type = "INVOICE"
 
         return {
             "status": "success",
-            "doc_type": str(doc_type),
-            "sharpness_score": float(sharpness),
-            "is_clear": bool(sharpness > 50),
-            "data": {
-                "no_invoice": no_invoice,
-                "reference_no": no_ref,
-                "total_nominal": int(total_nominal),
-                "beneficiary": "ASURANSI JASA INDONESIA" if "jasa indone" in full_text_lower else None
-            },
+            "doc_type": doc_type,
+            "is_clear": bool(sharpness > 40),
+            "extracted_data": {
+                "provider": detected_provider,
+                "method": payment_method,
+                "amount": final_amount,
+                "raw_text_preview": full_text[:200] # Untuk debugging
+            }
         }
+
     finally:
         if img is not None:
-         del img
-    gc.collect() 
-    print("[DEBUG] RAM cleaned, Reader preserved.")
+            del img
+        gc.collect()
