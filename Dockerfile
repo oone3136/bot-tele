@@ -1,12 +1,14 @@
 # Gunakan slim-bullseye agar lebih stabil (atau tetap slim jika ingin versi terbaru)
 FROM python:3.10-slim
 
+# Instalasi Chromium dan dependencies-nya (Lebih stabil untuk OKD)
 RUN apt-get update && apt-get install -y \
     wget \
-    gnupg \
     unzip \
     curl \
     xvfb \
+    chromium \
+    chromium-driver \
     libxi6 \
     libnss3 \
     libxss1 \
@@ -15,12 +17,12 @@ RUN apt-get update && apt-get install -y \
     libatk-bridge2.0-0 \
     libgtk-3-0 \
     libgbm1 \
-    && curl -fSsL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor | tee /usr/share/keyrings/google-chrome.gpg > /dev/null \
-    && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google.conf \
-    && apt-get update \
-    && apt-get install -y google-chrome-stable \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
+
+# Set Environment Variable agar Selenium tahu lokasi Chromium
+ENV CHROME_BIN=/usr/bin/chromium
+ENV CHROMEDRIVER_BIN=/usr/bin/chromedriver
 
 WORKDIR /code
 
