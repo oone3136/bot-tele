@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from .processor import sapaan_cerdas, ekstrak_registrasi
 from .routes import telegram
 from . import ocr
+from . import wa
 
 
 @asynccontextmanager
@@ -30,6 +31,7 @@ class UserInput(BaseModel):
 app.include_router(ocr.router, prefix="/api/v1/ocr", tags=["OCR"])
 
 app.include_router(telegram.router)
+app.include_router(wa.router)
 
 @app.get("/")
 def read_root():
