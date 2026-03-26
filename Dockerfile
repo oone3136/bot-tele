@@ -1,7 +1,6 @@
 # Gunakan slim-bullseye agar lebih stabil (atau tetap slim jika ingin versi terbaru)
 FROM python:3.10-slim
 
-# Instalasi dependencies sistem yang diperlukan Chrome
 RUN apt-get update && apt-get install -y \
     wget \
     gnupg \
@@ -16,8 +15,8 @@ RUN apt-get update && apt-get install -y \
     libatk-bridge2.0-0 \
     libgtk-3-0 \
     libgbm1 \
-    && wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add - \
-    && echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google.conf \
+    && curl -fSsL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor | tee /usr/share/keyrings/google-chrome.gpg > /dev/null \
+    && echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google.conf \
     && apt-get update \
     && apt-get install -y google-chrome-stable \
     && apt-get clean \
