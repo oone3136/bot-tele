@@ -15,7 +15,3 @@ python-dotenv
 thefuzz
 python-Levenshtein
 python-multipart
-selenium
-webdriver-manager
-pathlib
-Pillow

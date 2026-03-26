@@ -1,43 +1,30 @@
-# Gunakan slim-bullseye agar lebih stabil (atau tetap slim jika ingin versi terbaru)
+# Gunakan slim-bullseye agar lebih stabil untuk library C++ (OpenCV/EasyOCR)
 FROM python:3.10-slim
 
-# Instalasi Chromium dan dependencies-nya (Lebih stabil untuk OKD)
-RUN apt-get update && apt-get install -y \
-    wget \
-    unzip \
-    curl \
-    xvfb \
-    chromium \
-    chromium-driver \
-    libxi6 \
-    libnss3 \
-    libxss1 \
-    libasound2 \
-    fonts-liberation \
-    libatk-bridge2.0-0 \
-    libgtk-3-0 \
-    libgbm1 \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
 
-# Set Environment Variable agar Selenium tahu lokasi Chromium
-ENV CHROME_BIN=/usr/bin/chromium
-ENV CHROMEDRIVER_BIN=/usr/bin/chromedriver
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /code
 
-# Sisanya tetap sama...
 COPY requirements.txt .
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-RUN mkdir -p /code/model_ocr /code/sessions && chmod -R 777 /code
+RUN mkdir -p /code/model_ocr && chmod 777 /code/model_ocr
+RUN mkdir -p /code/sessions && chmod 777 /code/sessions
 
 ENV HOME=/code
 ENV EASYOCR_MODULE_PATH=/code/model_ocr
 ENV PYTHONDONTWRITEBYTECODE 1
 ENV PYTHONUNBUFFERED 1
+ENV MALLOC_TRIM_THRESHOLD_=100000
 
 COPY . .
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+RUN chmod -R 777 /code/sessions /code/model_ocr
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--limit-concurrency", "10"]
