@@ -5,8 +5,11 @@ from pydantic import BaseModel
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
-api_id = 34612827
-api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
+# api_id = 34612827
+# api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
+api_id = 37801379
+api_hash = 'e6c362149afcf16c1c10cb53b7cb984a'
+
 APP_ENV = os.getenv('APP_ENV', 'development')
 if APP_ENV == 'production':
     N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_PROD')
