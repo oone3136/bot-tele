@@ -179,20 +179,23 @@ async def verify(req: VerifyRequest):
 from telethon import Button # Pastikan import ini ada di atas
 
 @router.post('/send_bc')
-async def send(req: MessageRequest):
+async def send_bc(req: MessageRequest):
     try:
         recipient = req.chat_id 
         msg_text = ""
         buttons = None
-
         if isinstance(req.message, dict):
-            msg_text = f"**{req.message.get('title', '')}**\n\n{req.message.get('text', '')}\n\n__{req.message.get('footer', '')}__"
+            title = req.message.get('title', '')
+            body_text = req.message.get('text', '')
+            footer = req.message.get('footer', '')
+            
+            msg_text = f"**{title}**\n\n{body_text}\n\n__{footer}__" if title or footer else body_text
             
             raw_buttons = req.message.get('buttons', [])
             if raw_buttons:
-                buttons = [[Button.inline(btn['text'], data=btn['id'])] for btn in raw_buttons]
+                buttons = [[Button.inline(btn['text'], data=str(btn['id']))] for btn in raw_buttons]
         else:
-            msg_text = req.message
+            msg_text = str(req.message)
 
         async with client.action(recipient, 'typing'):
             await asyncio.sleep(2)
@@ -200,6 +203,7 @@ async def send(req: MessageRequest):
 
         return {'status': 'sent', 'message_id': sent.id}
     except Exception as e:
+        print(f"Error send_bc: {e}")
         return {"status": "error", "detail": str(e)}
 
 @router.post('/send')
@@ -226,6 +230,7 @@ async def send(req: MessageRequest):
             'date': str(sent.date),
             'delay': delay
         }
+    
     except Exception as e:
         print(f"[ERROR] Gagal mengirim pesan: {e}", flush=True)
         return {'status': 'error', 'message': str(e)}
