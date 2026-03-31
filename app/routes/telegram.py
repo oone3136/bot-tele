@@ -214,13 +214,19 @@ async def send_bc(req: MessageRequest):
         else:
             msg_text = str(req.message)
 
+        try:
+            entity = await client.get_input_entity(recipient)
+        except:
+            entity = recipient
+
         async with client.action(recipient, 'typing'):
             await asyncio.sleep(1)
             sent = await client.send_message(
-                recipient, 
+                entity, 
                 msg_text, 
                 buttons=markup, 
-                parse_mode='md'
+                parse_mode='md',
+                links_preview=False
             )
 
         return {'status': 'sent', 'message_id': sent.id}
