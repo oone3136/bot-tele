@@ -3,10 +3,11 @@ FROM python:3.10-slim
 
 # Instalasi dependencies sistem yang diperlukan Chrome
 RUN apt-get update && apt-get install -y \
-    libgl1-mesa-glx \
+    libgl1 \
     libglib2.0-0 \
     gcc \
     python3-dev \
+    --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
