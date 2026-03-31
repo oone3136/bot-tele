@@ -150,11 +150,13 @@ async def handle_callback(event):
         sender = await event.get_sender()
         choice_id = event.data.decode('utf-8')
         sender_name = getattr(sender, 'first_name', 'User')
+        msg_id = event.message_id
         
         print(f"🔘 [CALLBACK] User {sender_name} ({sender.id}) klik: {choice_id}")
 
         payload = {
             'chatId': str(event.chat_id),
+            'messageId': str(msg_id),
             'sender_name': sender_name,
             'username': getattr(sender, 'username', ''),
             'button_id': choice_id,
