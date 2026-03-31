@@ -1,4 +1,4 @@
-from ast import List
+from typing import List
 import os, asyncio, httpx, random
 from fastapi import APIRouter
 from telethon import TelegramClient, events
