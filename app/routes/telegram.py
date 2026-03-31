@@ -192,17 +192,20 @@ from telethon import Button # Pastikan import ini ada di atas
 @router.post('/send_bc')
 async def send_bc(req: MessageRequest):
     try:
-        recipient = req.chat_id 
+        clean_id = req.chat_id.replace('+', '').replace(' ', '')
+        recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
         msg_text = ""
         buttons = None
         if isinstance(req.message, dict):
-            title = req.message.get('title', '')
-            body_text = req.message.get('text', '')
-            footer = req.message.get('footer', '')
+            data = req.message if isinstance(req.message, dict) else req.message.dict()
+
+            title = data.message.get('title', '')
+            body_text = data.message.get('text', '')
+            footer = data.message.get('footer', '')
             
             msg_text = f"**{title}**\n\n{body_text}\n\n__{footer}__" if title or footer else body_text
             
-            raw_buttons = req.message.get('buttons', [])
+            raw_buttons = data.message.get('buttons', [])
             if raw_buttons:
                 buttons = [[Button.inline(btn['text'], data=str(btn['id']))] for btn in raw_buttons]
         else:
