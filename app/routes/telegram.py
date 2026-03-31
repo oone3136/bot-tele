@@ -1,3 +1,4 @@
+from ast import List
 import os, asyncio, httpx, random
 from fastapi import APIRouter
 from telethon import TelegramClient, events
@@ -28,53 +29,129 @@ class MessageRequest(BaseModel):
     chat_id: str
     message: str
 
+class ButtonItem(BaseModel):
+    id: str
+    text: str
+
+class Payload(BaseModel):
+    text: str
+    buttons: List[ButtonItem]
+
 client = TelegramClient('sessions/jasindo', api_id, api_hash)
+
+# @client.on(events.NewMessage(incoming=True))
+# async def handle_incoming(event):
+#     if event.out:
+#         return
+#     print("[DEBUG] INCOMING MESSAGE FULL OBJECT:")
+#     print(event.message.to_dict())
+
+#     reply_to_id = event.reply_to.reply_to_msg_id if event.reply_to else None
+#     sender = await event.get_sender()
+
+#     payload = {
+#         'chatId': str(event.chat_id),
+#         'messageId': str(event.id),
+#         'message': event.text or "",
+#         'sender_name': getattr(sender, 'first_name', 'User'),
+#         'is_reply': str(event.is_reply),
+#         'reply_to_id': str(reply_to_id) if reply_to_id else "",
+#         'date': str(event.date),
+#         'has_media': "false"
+#     }
+
+#     async with httpx.AsyncClient(verify=False) as c:
+#         try:
+#             if event.photo:
+#                 print("📸 [MEDIA] Detecting photo, downloading...", flush=True)
+#                 payload['has_media'] = "true"
+
+#                 path = await event.download_media(file='/tmp/')
+
+#                 try:
+#                     with open(path, 'rb') as f:
+#                         files = {'media': (os.path.basename(path), f, 'image/jpeg')}
+#                         r = await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
+#                     print(f"[N8N] Webhook Media sent: {r.status_code}", flush=True)
+#                 finally:
+#                     if os.path.exists(path):
+#                         os.remove(path)
+#             else:
+#                 r = await c.post(N8N_WEBHOOK, json=payload, timeout=10)
+#                 print(f"📡 [N8N] Webhook Text sent: {r.status_code}", flush=True)
+
+#         except Exception as e:
+#             print(f" [N8N] Error Detail: {type(e).__name__} - {e}", flush=True)
+
+# --- ENDPOINTS ---
+
+@client.on(events.CallbackQuery)
+async def handle_callback(event):
+    try:
+        sender = await event.get_sender()
+        choice_id = event.data.decode('utf-8')
+        
+        original_msg_id = event.message_id 
+
+        print(f"🔘 [CALLBACK] User {sender.id} klik tombol: {choice_id} pada pesan: {original_msg_id}")
+
+        payload = {
+            'chatId': str(event.chat_id),
+            'sender_name': getattr(sender, 'first_name', 'User'),
+            'button_id': choice_id,
+            'original_msg_id': str(original_msg_id),
+            'type': 'callback_query',
+            'date': str(event.date)
+        }
+
+        async with httpx.AsyncClient(verify=False) as c:
+            await c.post(N8N_WEBHOOK, json=payload, timeout=10)
+
+        msg_feedback = ""
+        if choice_id == "1": msg_feedback = "Silakan tulis aktivitas Anda (Reply pesan ini)."
+        elif choice_id == "2": msg_feedback = "Silakan kirim foto bukti bayar (Reply pesan ini)."
+        
+        await event.answer(text=msg_feedback, alert=False)
+
+    except Exception as e:
+        print(f"❌ Error Callback: {e}")
 
 @client.on(events.NewMessage(incoming=True))
 async def handle_incoming(event):
-    if event.out:
-        return
-    print("[DEBUG] INCOMING MESSAGE FULL OBJECT:")
-    print(event.message.to_dict())
+    if event.out: return
 
-    reply_to_id = event.reply_to.reply_to_msg_id if event.reply_to else None
     sender = await event.get_sender()
+    
+    reply_to_id = None
+    if event.reply_to:
+        reply_to_id = event.reply_to.reply_to_msg_id
 
     payload = {
         'chatId': str(event.chat_id),
         'messageId': str(event.id),
         'message': event.text or "",
         'sender_name': getattr(sender, 'first_name', 'User'),
-        'is_reply': str(event.is_reply),
-        'reply_to_id': str(reply_to_id) if reply_to_id else "",
-        'date': str(event.date),
+        'reply_to_id': str(reply_to_id) if reply_to_id else None, 
+        'type': 'new_message',
         'has_media': "false"
     }
 
     async with httpx.AsyncClient(verify=False) as c:
         try:
             if event.photo:
-                print("📸 [MEDIA] Detecting photo, downloading...", flush=True)
                 payload['has_media'] = "true"
-
                 path = await event.download_media(file='/tmp/')
-
                 try:
                     with open(path, 'rb') as f:
                         files = {'media': (os.path.basename(path), f, 'image/jpeg')}
-                        r = await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
-                    print(f"[N8N] Webhook Media sent: {r.status_code}", flush=True)
+                        await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
                 finally:
-                    if os.path.exists(path):
-                        os.remove(path)
+                    if os.path.exists(path): os.remove(path)
             else:
-                r = await c.post(N8N_WEBHOOK, json=payload, timeout=10)
-                print(f"📡 [N8N] Webhook Text sent: {r.status_code}", flush=True)
+                await c.post(N8N_WEBHOOK, json=payload, timeout=10)
 
         except Exception as e:
-            print(f" [N8N] Error Detail: {type(e).__name__} - {e}", flush=True)
-
-# --- ENDPOINTS ---
+            print(f"❌ Error Webhook: {e}")
 
 @router.post('/status')
 async def check_status():
@@ -98,6 +175,32 @@ async def verify(req: VerifyRequest):
     if not asyncio.get_event_loop().is_running():
          asyncio.create_task(client.run_until_disconnected())
     return {'status': 'login_success'}
+
+from telethon import Button # Pastikan import ini ada di atas
+
+@router.post('/send_bc')
+async def send(req: MessageRequest):
+    try:
+        recipient = req.chat_id 
+        msg_text = ""
+        buttons = None
+
+        if isinstance(req.message, dict):
+            msg_text = f"**{req.message.get('title', '')}**\n\n{req.message.get('text', '')}\n\n__{req.message.get('footer', '')}__"
+            
+            raw_buttons = req.message.get('buttons', [])
+            if raw_buttons:
+                buttons = [[Button.inline(btn['text'], data=btn['id'])] for btn in raw_buttons]
+        else:
+            msg_text = req.message
+
+        async with client.action(recipient, 'typing'):
+            await asyncio.sleep(2)
+            sent = await client.send_message(recipient, msg_text, buttons=buttons)
+
+        return {'status': 'sent', 'message_id': sent.id}
+    except Exception as e:
+        return {"status": "error", "detail": str(e)}
 
 @router.post('/send')
 async def send(req: MessageRequest):
