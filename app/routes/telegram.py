@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from telethon import TelegramClient, events, Button
 from pydantic import BaseModel
 import asyncio
+from datetime import datetime
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
@@ -147,32 +148,34 @@ async def start_handler(event):
 async def handle_callback(event):
     try:
         sender = await event.get_sender()
-        choice_id = event.data.decode('utf-8')
-        
-        original_msg_id = event.message_id 
 
-        print(f"🔘 [CALLBACK] User {sender.id} klik tombol: {choice_id} pada pesan: {original_msg_id}")
+        choice_id = event.data.decode('utf-8')
+
+        sender_name = getattr(sender, 'first_name', 'User')
+        
+        print(f"🔘 [CALLBACK] User {sender_name} ({sender.id}) klik: {choice_id}")
 
         payload = {
             'chatId': str(event.chat_id),
-            'sender_name': getattr(sender, 'first_name', 'User'),
+            'sender_name': sender_name,
+            'username': getattr(sender, 'username', ''),
             'button_id': choice_id,
-            'original_msg_id': str(original_msg_id),
+            'original_msg_id': str(event.message_id),
             'type': 'callback_query',
-            'date': str(event.date)
+            'timestamp': datetime.now().isoformat()
         }
 
         async with httpx.AsyncClient(verify=False) as c:
-            await c.post(N8N_WEBHOOK, json=payload, timeout=10)
 
-        msg_feedback = ""
-        if choice_id == "1": msg_feedback = "Silakan tulis aktivitas Anda (Reply pesan ini)."
-        elif choice_id == "2": msg_feedback = "Silakan kirim foto bukti bayar (Reply pesan ini)."
-        
-        await event.answer(text=msg_feedback, alert=False)
+            await c.post(N8N_WEBHOOK, json=payload, timeout=5)
+
+
+        await event.answer(text="Data sedang diproses...", alert=False)
 
     except Exception as e:
-        print(f"❌ Error Callback: {e}")
+        print(f"❌ Error Callback Forwarding: {e}")
+        # Jika gagal kirim ke n8n, beri tahu user via popup (alert=True)
+        await event.answer(text="Gagal terhubung ke server internal.", alert=True)
 
 @client.on(events.NewMessage(incoming=True))
 async def handle_incoming(event):

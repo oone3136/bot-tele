@@ -40,7 +40,6 @@ async def lifespan(app: FastAPI):
     
     yield  
     
-    # --- PROSES SHUTDOWN ---
     print("[PYTHON] Disconnecting Telethon...")
     await telegram.client.disconnect()
 
