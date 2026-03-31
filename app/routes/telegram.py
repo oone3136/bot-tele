@@ -51,11 +51,26 @@ class MessageRequest(BaseModel):
     chat_id: str
     message: Union[str, MessageContent, Any]
 
+
+client = TelegramClient('bot_session', api_id, api_hash)
+
+@router.get("startup")
+async def startup_event():
+    # Inilah tempat melakukan await .start() yang benar
+    await client.start(bot_token=BOT_TOKEN)
+    print("🚀 Jasindo Telegram Bot is Ready!")
+
+@router.get("shutdown")
+async def shutdown_event():
+    await client.disconnect()
+
+@client.on(events.NewMessage)
+async def debug_handler(event):
+    print(f"DEBUG: Ada pesan masuk: {event.raw_text}")
+
 async def start_bot():
     await client.start(bot_token=BOT_TOKEN)
     print("Bot is running via MTProto...")
-
-client = TelegramClient('bot_session', api_id, api_hash)
 
 @client.on(events.NewMessage(pattern='/start'))
 async def start_handler(event):
@@ -66,7 +81,6 @@ async def start_handler(event):
         
         print(f"✅ User baru terdaftar: {sender_name} (ID: {chat_id})")
 
-        # Payload khusus untuk pendaftaran awal (Start)
         payload = {
             'chatId': str(chat_id),
             'sender_name': sender_name,
