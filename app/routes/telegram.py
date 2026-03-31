@@ -170,11 +170,10 @@ async def handle_callback(event):
             await c.post(N8N_WEBHOOK, json=payload, timeout=5)
 
 
-        await event.answer(text="Data sedang diproses...", alert=False)
+        # await event.answer(message="Data sedang diproses...", alert=False)
 
     except Exception as e:
         print(f"❌ Error Callback Forwarding: {e}")
-        # Jika gagal kirim ke n8n, beri tahu user via popup (alert=True)
         await event.answer(text="Gagal terhubung ke server internal.", alert=True)
 
 @client.on(events.NewMessage(incoming=True))
