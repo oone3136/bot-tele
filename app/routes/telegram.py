@@ -55,7 +55,7 @@ async def start_bot():
     await client.start(bot_token=BOT_TOKEN)
     print("Bot is running via MTProto...")
 
-client = TelegramClient('bot_session', api_id, api_hash).start(bot_token=BOT_TOKEN)
+client = TelegramClient('bot_session', api_id, api_hash)
 
 @client.on(events.NewMessage(pattern='/start'))
 async def start_handler(event):
