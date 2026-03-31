@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Any, Optional, Union
 import os, asyncio, httpx, random
 from fastapi import APIRouter
 from telethon import TelegramClient, events
@@ -36,6 +36,17 @@ class ButtonItem(BaseModel):
 class Payload(BaseModel):
     text: str
     buttons: List[ButtonItem]
+
+class MessageContent(BaseModel):
+    title: Optional[str] = ""
+    text: str
+    footer: Optional[str] = ""
+    buttons: Optional[List[ButtonItem]] = []
+
+class MessageRequest(BaseModel):
+    chat_id: str
+    message: Union[str, MessageContent, Any]
+
 
 client = TelegramClient('sessions/jasindo', api_id, api_hash)
 
