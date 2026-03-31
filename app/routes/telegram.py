@@ -3,6 +3,7 @@ import os, asyncio, httpx, random
 from fastapi import APIRouter
 from telethon import TelegramClient, events, Button
 from pydantic import BaseModel
+import asyncio
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
