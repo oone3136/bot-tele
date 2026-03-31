@@ -1,7 +1,7 @@
 from typing import List, Any, Optional, Union
 import os, asyncio, httpx, random
 from fastapi import APIRouter
-from telethon import TelegramClient, events
+from telethon import TelegramClient, events, Button
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
@@ -192,20 +192,23 @@ from telethon import Button # Pastikan import ini ada di atas
 @router.post('/send_bc')
 async def send_bc(req: MessageRequest):
     try:
-        clean_id = req.chat_id.replace('+', '').replace(' ', '')
+        clean_id = str(req.chat_id).replace('+', '').replace(' ', '')
         recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
+        
         msg_text = ""
         buttons = None
-        if isinstance(req.message, dict):
-            data = req.message if isinstance(req.message, dict) else req.message.dict()
 
-            title = data.message.get('title', '')
-            body_text = data.message.get('text', '')
-            footer = data.message.get('footer', '')
+        if hasattr(req.message, 'dict') or isinstance(req.message, dict):
+            
+            data = req.message if isinstance(req.message, dict) else req.message.dict()
+            
+            title = data.get('title', '')
+            body_text = data.get('text', '')
+            footer = data.get('footer', '')
             
             msg_text = f"**{title}**\n\n{body_text}\n\n__{footer}__" if title or footer else body_text
             
-            raw_buttons = data.message.get('buttons', [])
+            raw_buttons = data.get('buttons', [])
             if raw_buttons:
                 buttons = [[Button.inline(btn['text'], data=str(btn['id']))] for btn in raw_buttons]
         else:
@@ -216,8 +219,9 @@ async def send_bc(req: MessageRequest):
             sent = await client.send_message(recipient, msg_text, buttons=buttons)
 
         return {'status': 'sent', 'message_id': sent.id}
+
     except Exception as e:
-        print(f"Error send_bc: {e}")
+        print(f"❌ Error send_bc: {e}")
         return {"status": "error", "detail": str(e)}
 
 @router.post('/send')
