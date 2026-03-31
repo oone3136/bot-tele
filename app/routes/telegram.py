@@ -91,7 +91,7 @@ async def start_handler(event):
         print(f"❌ Error in start_handler: {e}")
 
 
-client = TelegramClient('sessions/jasindo', api_id, api_hash)
+# client = TelegramClient('sessions/jasindo', api_id, api_hash)
 
 # @client.on(events.NewMessage(incoming=True))
 # async def handle_incoming(event):
