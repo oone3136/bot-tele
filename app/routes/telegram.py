@@ -191,12 +191,14 @@ async def verify(req: VerifyRequest):
 @router.post('/send_bc')
 async def send_bc(req: MessageRequest):
     try:
+        # 1. Parsing ID (Angka atau Username)
         clean_id = str(req.chat_id).replace('+', '').replace(' ', '')
         recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
         
         msg_text = ""
         markup = None 
 
+        # 2. Parsing Message & Buttons
         if hasattr(req.message, 'dict') or isinstance(req.message, dict):
             data = req.message if isinstance(req.message, dict) else req.message.dict()
             
@@ -204,21 +206,30 @@ async def send_bc(req: MessageRequest):
             body_text = data.get('text', '')
             footer = data.get('footer', '')
             
-            msg_text = f"**{title}**\n\n{body_text}\n\n__{footer}__"
+            # Susun teks secara rapi (cek jika title/footer kosong)
+            parts = []
+            if title: parts.append(f"**{title}**")
+            if body_text: parts.append(body_text)
+            if footer: parts.append(f"__{footer}__")
+            msg_text = "\n\n".join(parts)
             
+            # Susun tombol
             raw_buttons = data.get('buttons', [])
             if raw_buttons:
                 markup = []
                 for btn in raw_buttons:
+                    # Telethon inline buttons butuh data dalam bytes
                     markup.append([Button.inline(btn['text'], data=str(btn['id']).encode('utf-8'))])
         else:
             msg_text = str(req.message)
 
+        # 3. Ambil Entity (Penting untuk kestabilan tombol)
         try:
             entity = await client.get_input_entity(recipient)
         except:
             entity = recipient
 
+        # 4. Pengiriman Pesan
         async with client.action(recipient, 'typing'):
             await asyncio.sleep(1)
             sent = await client.send_message(
@@ -226,7 +237,7 @@ async def send_bc(req: MessageRequest):
                 msg_text, 
                 buttons=markup, 
                 parse_mode='md',
-                links_preview=False
+                link_preview=False  # SUDAH DIPERBAIKI (Hapus 's')
             )
 
         return {'status': 'sent', 'message_id': sent.id}
