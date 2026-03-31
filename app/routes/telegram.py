@@ -54,16 +54,6 @@ class MessageRequest(BaseModel):
 
 client = TelegramClient('bot_session', api_id, api_hash)
 
-@router.get("startup")
-async def startup_event():
-    # Inilah tempat melakukan await .start() yang benar
-    await client.start(bot_token=BOT_TOKEN)
-    print("🚀 Jasindo Telegram Bot is Ready!")
-
-@router.get("shutdown")
-async def shutdown_event():
-    await client.disconnect()
-
 @client.on(events.NewMessage)
 async def debug_handler(event):
     print(f"DEBUG: Ada pesan masuk: {event.raw_text}")

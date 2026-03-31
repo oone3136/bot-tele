@@ -27,6 +27,25 @@ app = FastAPI(title="Unified AI Service", lifespan=lifespan)
 class UserInput(BaseModel):
     text: str
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("[PYTHON] Starting Telethon via MTProto...")
+    try:
+        await telegram.client.start(bot_token=telegram.BOT_TOKEN)
+        
+        asyncio.create_task(telegram.client.run_until_disconnected())
+        print("🚀 [PYTHON] Jasindo Bot Ready & Listening!")
+    except Exception as e:
+        print(f"❌ [PYTHON] Gagal menyalakan bot: {e}")
+    
+    yield  
+    
+    # --- PROSES SHUTDOWN ---
+    print("[PYTHON] Disconnecting Telethon...")
+    await telegram.client.disconnect()
+
+app = FastAPI(title="Unified AI Service", lifespan=lifespan)
+
 app.include_router(ocr.router, prefix="/api/v1/ocr", tags=["OCR"])
 
 app.include_router(telegram.router)
