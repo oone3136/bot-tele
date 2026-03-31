@@ -59,16 +59,36 @@ client = TelegramClient('bot_session', api_id, api_hash).start(bot_token=BOT_TOK
 
 @client.on(events.NewMessage(pattern='/start'))
 async def start_handler(event):
-    sender = await event.get_sender()
-    chat_id = event.chat_id
-    
-    print(f"User baru terdaftar: {sender.first_name} (ID: {chat_id})")
-    
-    await event.respond(
-        f"Halo {sender.first_name}!\n\n"
-        "Terima kasih telah mengaktifkan layanan notifikasi Jasindo. "
-        "Anda akan menerima update penagihan di sini."
-    )
+    try:
+        sender = await event.get_sender()
+        chat_id = event.chat_id
+        sender_name = getattr(sender, 'first_name', 'User')
+        
+        print(f"✅ User baru terdaftar: {sender_name} (ID: {chat_id})")
+
+        # Payload khusus untuk pendaftaran awal (Start)
+        payload = {
+            'chatId': str(chat_id),
+            'sender_name': sender_name,
+            'username': getattr(sender, 'username', ''),
+            'type': 'user_registration', 
+            'date': str(event.date),
+            'text': event.raw_text 
+        }
+
+        # Kirim ke n8n Webhook
+        async with httpx.AsyncClient(verify=False) as c:
+            await c.post(N8N_WEBHOOK, json=payload, timeout=10)
+            
+        # Balasan ke User
+        await event.respond(
+            f"Halo **{sender_name}**!\n\n"
+            "Terima kasih telah mengaktifkan layanan notifikasi Jasindo. "
+            "Sekarang Anda dapat menerima update penagihan dan informasi lainnya langsung di sini."
+        )
+
+    except Exception as e:
+        print(f"❌ Error in start_handler: {e}")
 
 
 client = TelegramClient('sessions/jasindo', api_id, api_hash)
