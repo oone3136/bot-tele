@@ -188,8 +188,6 @@ async def verify(req: VerifyRequest):
          asyncio.create_task(client.run_until_disconnected())
     return {'status': 'login_success'}
 
-from telethon import Button # Pastikan import ini ada di atas
-
 @router.post('/send_bc')
 async def send_bc(req: MessageRequest):
     try:
@@ -197,32 +195,38 @@ async def send_bc(req: MessageRequest):
         recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
         
         msg_text = ""
-        buttons = None
+        markup = None 
 
         if hasattr(req.message, 'dict') or isinstance(req.message, dict):
-            
             data = req.message if isinstance(req.message, dict) else req.message.dict()
             
             title = data.get('title', '')
             body_text = data.get('text', '')
             footer = data.get('footer', '')
             
-            msg_text = f"**{title}**\n\n{body_text}\n\n__{footer}__" if title or footer else body_text
+            msg_text = f"**{title}**\n\n{body_text}\n\n__{footer}__"
             
             raw_buttons = data.get('buttons', [])
             if raw_buttons:
-                buttons = [[Button.inline(btn['text'], data=str(btn['id']))] for btn in raw_buttons]
+                markup = []
+                for btn in raw_buttons:
+                    markup.append([Button.inline(btn['text'], data=str(btn['id']).encode('utf-8'))])
         else:
             msg_text = str(req.message)
 
         async with client.action(recipient, 'typing'):
-            await asyncio.sleep(2)
-            sent = await client.send_message(recipient, msg_text, buttons=buttons)
+            await asyncio.sleep(1)
+            sent = await client.send_message(
+                recipient, 
+                msg_text, 
+                buttons=markup, 
+                parse_mode='md'
+            )
 
         return {'status': 'sent', 'message_id': sent.id}
 
     except Exception as e:
-        print(f"❌ Error send_bc: {e}")
+        print(f"❌ Detail Error: {e}")
         return {"status": "error", "detail": str(e)}
 
 @router.post('/send')
