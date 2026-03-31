@@ -9,6 +9,9 @@ router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
 api_id = 34612827
 api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
+BOT_TOKEN = '8600839738:AAFGnqExWQE-Kp41q44GVVmeUQVf490-QPs'
+
+
 APP_ENV = os.getenv('APP_ENV', 'development')
 if APP_ENV == 'production':
     N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_PROD')
@@ -47,6 +50,25 @@ class MessageContent(BaseModel):
 class MessageRequest(BaseModel):
     chat_id: str
     message: Union[str, MessageContent, Any]
+
+async def start_bot():
+    await client.start(bot_token=BOT_TOKEN)
+    print("Bot is running via MTProto...")
+
+client = TelegramClient('bot_session', api_id, api_hash).start(bot_token=BOT_TOKEN)
+
+@client.on(events.NewMessage(pattern='/start'))
+async def start_handler(event):
+    sender = await event.get_sender()
+    chat_id = event.chat_id
+    
+    print(f"User baru terdaftar: {sender.first_name} (ID: {chat_id})")
+    
+    await event.respond(
+        f"Halo {sender.first_name}!\n\n"
+        "Terima kasih telah mengaktifkan layanan notifikasi Jasindo. "
+        "Anda akan menerima update penagihan di sini."
+    )
 
 
 client = TelegramClient('sessions/jasindo', api_id, api_hash)
@@ -191,14 +213,12 @@ async def verify(req: VerifyRequest):
 @router.post('/send_bc')
 async def send_bc(req: MessageRequest):
     try:
-        # 1. Parsing ID (Angka atau Username)
         clean_id = str(req.chat_id).replace('+', '').replace(' ', '')
         recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
         
         msg_text = ""
-        markup = None 
+        markup = [] 
 
-        # 2. Parsing Message & Buttons
         if hasattr(req.message, 'dict') or isinstance(req.message, dict):
             data = req.message if isinstance(req.message, dict) else req.message.dict()
             
@@ -206,39 +226,25 @@ async def send_bc(req: MessageRequest):
             body_text = data.get('text', '')
             footer = data.get('footer', '')
             
-            # Susun teks secara rapi (cek jika title/footer kosong)
             parts = []
             if title: parts.append(f"**{title}**")
             if body_text: parts.append(body_text)
             if footer: parts.append(f"__{footer}__")
             msg_text = "\n\n".join(parts)
             
-            # Susun tombol
             raw_buttons = data.get('buttons', [])
-            if raw_buttons:
-                markup = []
-                for btn in raw_buttons:
-                    # Telethon inline buttons butuh data dalam bytes
-                    markup.append([Button.inline(btn['text'], data=str(btn['id']).encode('utf-8'))])
+            for btn in raw_buttons:
+                markup.append([Button.inline(btn['text'], data=str(btn['id']).encode('utf-8'))])
         else:
             msg_text = str(req.message)
 
-        # 3. Ambil Entity (Penting untuk kestabilan tombol)
-        try:
-            entity = await client.get_input_entity(recipient)
-        except:
-            entity = recipient
-
-        # 4. Pengiriman Pesan
-        async with client.action(recipient, 'typing'):
-            await asyncio.sleep(1)
-            sent = await client.send_message(
-                entity, 
-                msg_text, 
-                buttons=markup, 
-                parse_mode='md',
-                link_preview=False  # SUDAH DIPERBAIKI (Hapus 's')
-            )
+        sent = await client.send_message(
+            recipient, 
+            msg_text, 
+            buttons=markup if markup else None, 
+            parse_mode='md',
+            link_preview=False
+        )
 
         return {'status': 'sent', 'message_id': sent.id}
 
