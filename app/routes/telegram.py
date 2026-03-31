@@ -148,9 +148,7 @@ async def start_handler(event):
 async def handle_callback(event):
     try:
         sender = await event.get_sender()
-
         choice_id = event.data.decode('utf-8')
-
         sender_name = getattr(sender, 'first_name', 'User')
         
         print(f"🔘 [CALLBACK] User {sender_name} ({sender.id}) klik: {choice_id}")
@@ -166,15 +164,16 @@ async def handle_callback(event):
         }
 
         async with httpx.AsyncClient(verify=False) as c:
-
+            # Kirim data ke n8n
             await c.post(N8N_WEBHOOK, json=payload, timeout=5)
-
-
-        # await event.answer(message="Data sedang diproses...", alert=False)
+        await event.answer()
 
     except Exception as e:
         print(f"❌ Error Callback Forwarding: {e}")
-        await event.answer(text="Gagal terhubung ke server internal.", alert=True)
+        try:
+            await event.answer(message="Gagal terhubung ke server internal.", alert=True)
+        except:
+            pass 
 
 @client.on(events.NewMessage(incoming=True))
 async def handle_incoming(event):
