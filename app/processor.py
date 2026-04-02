@@ -37,46 +37,46 @@ def sapaan_cerdas(teks):
     
     return "maaf"
 
-
 def ekstrak_registrasi(teks):
     teks = teks.strip()
     lines = [l.strip() for l in teks.split('\n') if l.strip()]
     
+    stop_words_kalimat = ["saya", "ingin", "mau", "daftar",  "akun", "halo", "bantu"]
+    
+    first_line_words = lines[0].lower().split()
+    if any(word in stop_words_kalimat for word in first_line_words) and len(lines) < 2:
+        return {"username": None, "nama": None, "kota": None, "is_intent_only": True}
+
     data = {"username": None, "nama": None, "kota": None, "is_intent_only": False}
     
     label_map = {
-        "username": ["username", "user", "id"],
-        "nama": ["nama lengkap", "nama", "name"],
-        "kota": ["cabang", "kota", "asal", "lokasi"]
+        "username": ["username", "user"],
+        "nama": ["nama lengkap", "nama"],
+        "kota": ["cabang", "kota", "asal"]
     }
-
-    found_labels = []
-
+    
+    found_with_label = False
     for line in lines:
         if ":" in line or "-" in line:
             parts = re.split(r'[:\-]', line, maxsplit=1)
             label_input = parts[0].strip().lower()
-            value_input = parts[1].strip() if len(parts) > 1 else ""
-
+            value_input = parts[1].strip()
+            
             if value_input:
                 for key, synonyms in label_map.items():
                     match, score = process.extractOne(label_input, synonyms, scorer=fuzz.WRATIO)
-                    
-                    if score > 70: 
+                    if score > 80:
                         data[key] = value_input
-                        found_labels.append(key)
+                        found_with_label = True
 
-    if not found_labels and len(lines) >= 3:
-        stop_words = ["saya", "ingin", "mau", "daftar", "registrasi", "halo"]
-        if not any(sw in lines[0].lower() for sw in stop_words):
+    if not found_with_label:
+        if lines[0].lower().split()[0] in ["saya", "mau", "ingin", "halo", "tolong"]:
+            data["is_intent_only"] = True
+        elif len(lines) >= 3:
             data["username"] = lines[0]
             data["nama"] = lines[1]
             data["kota"] = lines[2]
         else:
-            data["is_intent_only"] = True
-            
-    elif not any([data["username"], data["nama"], data["kota"]]):
-        if any(k in teks.lower() for k in ["regis", "daftar", "akun"]):
             data["is_intent_only"] = True
 
     return data
