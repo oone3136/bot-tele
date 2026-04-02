@@ -7,23 +7,24 @@ from datetime import datetime
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
-# --- CONFIGURATION ---
 api_id = 34612827
 api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
 BOT_TOKEN = '8600839738:AAFGnqExWQE-Kp41q44GVVmeUQVf490-QPs'
 
-# Setup folder sessions jika belum ada
-SESSION_DIR = 'sessions'
-if not os.path.exists(SESSION_DIR):
-    os.makedirs(SESSION_DIR)
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+SESSION_DIR = os.path.join(BASE_DIR, 'sessions')
 
-# Webhook Configuration
+if not os.path.exists(SESSION_DIR):
+    os.makedirs(SESSION_DIR, exist_ok=True)
+    print(f"📂 Folder session dibuat di: {SESSION_DIR}")
+
+bot_client = TelegramClient(os.path.join(SESSION_DIR, 'bot_official'), api_id, api_hash)
+user_client = TelegramClient(os.path.join(SESSION_DIR, 'user_account'), api_id, api_hash)
+
 APP_ENV = os.getenv('APP_ENV', 'development')
 N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_PROD') if APP_ENV == 'production' else os.getenv('N8N_WEBHOOK_DEV')
 print(f"🚀 Running in {APP_ENV} mode. Webhook: {N8N_WEBHOOK}")
 
-bot_client = TelegramClient(os.path.join(SESSION_DIR, 'bot_official'), api_id, api_hash)
-user_client = TelegramClient(os.path.join(SESSION_DIR, 'user_account'), api_id, api_hash)
 
 class LoginRequest(BaseModel):
     phone: str
