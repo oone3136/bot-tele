@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from telethon import TelegramClient, events, Button
 from pydantic import BaseModel
 from datetime import datetime
+from pathlib import Path
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
