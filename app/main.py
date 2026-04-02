@@ -1,57 +1,45 @@
-# app/main.py
 import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 
 from .processor import sapaan_cerdas, ekstrak_registrasi
-from .routes import telegram
+from .routes import telegram 
 from . import ocr
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-
-    print("[PYTHON] Starting Telethon...")
-    await telegram.client.connect()
-    
-    asyncio.create_task(telegram.client.run_until_disconnected())
-    print("[PYTHON] Telethon Connected & Listener Active.")
+    print("🚀 [PYTHON] Starting Telegram Services (Bot & User Account)...")
+    try:
+        await telegram.start_telegram_clients()
+        print("✅ [PYTHON] All Telegram Clients are Online!")
+    except Exception as e:
+        print(f"❌ [PYTHON] Gagal menyalakan layanan Telegram: {e}")
     
     yield  
-    print("[PYTHON] Disconnecting Telethon...")
-    await telegram.client.disconnect()
+    
+    print("[PYTHON] Disconnecting Telegram Clients...")
+    if telegram.bot_client.is_connected():
+        await telegram.bot_client.disconnect()
+    if telegram.user_client.is_connected():
+        await telegram.user_client.disconnect()
 
-app = FastAPI(title="Unified AI Service", lifespan=lifespan)
+app = FastAPI(title="Unified AI Service Jasindo", lifespan=lifespan)
 
 class UserInput(BaseModel):
     text: str
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    print("[PYTHON] Starting Telethon via MTProto...")
-    try:
-        await telegram.client.start(bot_token=telegram.BOT_TOKEN)
-        
-        asyncio.create_task(telegram.client.run_until_disconnected())
-        print("🚀 [PYTHON] Jasindo Bot Ready & Listening!")
-    except Exception as e:
-        print(f"❌ [PYTHON] Gagal menyalakan bot: {e}")
-    
-    yield  
-    
-    print("[PYTHON] Disconnecting Telethon...")
-    await telegram.client.disconnect()
-
-app = FastAPI(title="Unified AI Service", lifespan=lifespan)
-
 app.include_router(ocr.router, prefix="/api/v1/ocr", tags=["OCR"])
+app.include_router(telegram.router) 
 
-app.include_router(telegram.router)
 
 @app.get("/")
 def read_root():
-    return {"status": "Python Service is Running", "docs": "/docs"}
+    return {
+        "status": "Python Service is Running", 
+        "docs": "/docs",
+        "service": "Jasindo Unified AI"
+    }
 
 @app.post("/api/v1/say-hello", tags=["AI Logic"])
 async def api_say_hello(user_input: UserInput):
@@ -67,17 +55,21 @@ async def api_register(user_input: UserInput):
             "status": "need_data",
             "message": "Silakan lengkapi form pendaftaran:\n\nusername: \nnama lengkap: \ncabang: "
         }
+
+    missing = []
+    if not data.get("username"): missing.append("username")
+    if not data.get("nama"): missing.append("nama lengkap")
+    if not data.get("kota"): missing.append("cabang")
     
-    if not data.get("username") or not data.get("nama") or not data.get("kota"):
-        missing = []
-        if not data.get("username"): missing.append("username")
-        if not data.get("nama"): missing.append("nama lengkap")
-        if not data.get("kota"): missing.append("cabang")
-        
+    if missing:
         return {
             "status": "false",
             "message": f"Data belum lengkap. Mohon isi bagian: {', '.join(missing)}",
-            "partial_data": data
+            "partial_data": {
+                "username": data.get("username"),
+                "nama": data.get("nama"),
+                "cabang": data.get("kota")
+            }
         }
         
     return {
