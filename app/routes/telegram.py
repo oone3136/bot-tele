@@ -10,7 +10,7 @@ router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
 api_id = 34612827
 api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
-BOT_TOKEN = '8600839738:AAFGnqExWQE-Kp41q44GVVmeUQVf490-QPs'
+BOT_TOKEN = '8579601824:AAFO9KHocCIumFFnMrEuHoVrZpFZX79aab0'
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 SESSION_DIR = os.path.join(BASE_DIR, 'sessions')
