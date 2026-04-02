@@ -1,6 +1,5 @@
 from datetime import datetime
-from thefuzz import process
-from thefuzz import process
+from thefuzz import process, fuzz
 import re
 
 def dapatkan_salam_waktu():
@@ -38,41 +37,46 @@ def sapaan_cerdas(teks):
     
     return "maaf"
 
-def ekstrak_registrasi(teks):
-    teks_bersih = re.sub(r'[\.\,:\-\n\r\t]', ' ', teks)
-    words = [w.strip() for w in teks_bersih.split() if w.strip()]
-    
-    data = {"username": None, "nama": None, "kota": None}
-    
-    for i, word in enumerate(words):
-        w_low = word.lower()
-        if "user" in w_low and i+1 < len(words):
-            data["username"] = words[i+1]
-        elif "nama" in w_low and i+1 < len(words):
-            data["nama"] = words[i+1]
-        elif "kota" in w_low or "asal" in w_low and i+1 < len(words):
-            data["kota"] = words[i+1]
 
-    if not data["username"] and len(words) >= 3:
-        data["username"] = words[0]
-        data["kota"] = words[-1]
-        data["nama"] = " ".join(words[1:-1])
+def ekstrak_registrasi(teks):
+    teks = teks.strip()
+    lines = [l.strip() for l in teks.split('\n') if l.strip()]
+    
+    data = {"username": None, "nama": None, "kota": None, "is_intent_only": False}
+    
+    label_map = {
+        "username": ["username", "user", "id"],
+        "nama": ["nama lengkap", "nama", "name"],
+        "kota": ["cabang", "kota", "asal", "lokasi"]
+    }
+
+    found_labels = []
+
+    for line in lines:
+        if ":" in line or "-" in line:
+            parts = re.split(r'[:\-]', line, maxsplit=1)
+            label_input = parts[0].strip().lower()
+            value_input = parts[1].strip() if len(parts) > 1 else ""
+
+            if value_input:
+                for key, synonyms in label_map.items():
+                    match, score = process.extractOne(label_input, synonyms, scorer=fuzz.WRATIO)
+                    
+                    if score > 70: 
+                        data[key] = value_input
+                        found_labels.append(key)
+
+    if not found_labels and len(lines) >= 3:
+        stop_words = ["saya", "ingin", "mau", "daftar", "registrasi", "halo"]
+        if not any(sw in lines[0].lower() for sw in stop_words):
+            data["username"] = lines[0]
+            data["nama"] = lines[1]
+            data["kota"] = lines[2]
+        else:
+            data["is_intent_only"] = True
+            
+    elif not any([data["username"], data["nama"], data["kota"]]):
+        if any(k in teks.lower() for k in ["regis", "daftar", "akun"]):
+            data["is_intent_only"] = True
 
     return data
-
-# if __name__ == "__main__":
-#     print("--- Running Quick Test ---")
-    
-#     print(f"User: hi    -> Bot: {sapaan_cerdas('hi')}")
-#     print(f"User: hallo -> Bot: {sapaan_cerdas('hallo')}")
-    
-#     print(f"User: Pagi  -> Bot: {sapaan_cerdas('Pagi')}")
-#     print(f"User: Sore  -> Bot: {sapaan_cerdas('Sore')}")
-    
-#     print(f"User: haii  -> Bot: {sapaan_cerdas('haii')}")
-#     print(f"User: siaang -> Bot: {sapaan_cerdas('siaang')}")
-    
-#     print(f"User: ass   -> Bot: {sapaan_cerdas('ass')}")
-    
-#     print("--------------------------")
-
