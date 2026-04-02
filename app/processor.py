@@ -1,6 +1,5 @@
 from datetime import datetime
-from thefuzz import process
-from thefuzz import process
+from thefuzz import process, fuzz
 import re
 
 def dapatkan_salam_waktu():
@@ -39,40 +38,45 @@ def sapaan_cerdas(teks):
     return "maaf"
 
 def ekstrak_registrasi(teks):
-    teks_bersih = re.sub(r'[\.\,:\-\n\r\t]', ' ', teks)
-    words = [w.strip() for w in teks_bersih.split() if w.strip()]
+    teks = teks.strip()
+    lines = [l.strip() for l in teks.split('\n') if l.strip()]
     
-    data = {"username": None, "nama": None, "kota": None}
+    stop_words_kalimat = ["saya", "ingin", "mau", "daftar",  "akun", "halo", "bantu"]
     
-    for i, word in enumerate(words):
-        w_low = word.lower()
-        if "user" in w_low and i+1 < len(words):
-            data["username"] = words[i+1]
-        elif "nama" in w_low and i+1 < len(words):
-            data["nama"] = words[i+1]
-        elif "kota" in w_low or "asal" in w_low and i+1 < len(words):
-            data["kota"] = words[i+1]
+    first_line_words = lines[0].lower().split()
+    if any(word in stop_words_kalimat for word in first_line_words) and len(lines) < 2:
+        return {"username": None, "nama": None, "kota": None, "is_intent_only": True}
 
-    if not data["username"] and len(words) >= 3:
-        data["username"] = words[0]
-        data["kota"] = words[-1]
-        data["nama"] = " ".join(words[1:-1])
+    data = {"username": None, "nama": None, "kota": None, "is_intent_only": False}
+    
+    label_map = {
+        "username": ["username", "user"],
+        "nama": ["nama lengkap", "nama"],
+        "kota": ["cabang", "kota", "asal"]
+    }
+    
+    found_with_label = False
+    for line in lines:
+        if ":" in line or "-" in line:
+            parts = re.split(r'[:\-]', line, maxsplit=1)
+            label_input = parts[0].strip().lower()
+            value_input = parts[1].strip()
+            
+            if value_input:
+                for key, synonyms in label_map.items():
+                    match, score = process.extractOne(label_input, synonyms, scorer=fuzz.WRATIO)
+                    if score > 80:
+                        data[key] = value_input
+                        found_with_label = True
+
+    if not found_with_label:
+        if lines[0].lower().split()[0] in ["saya", "mau", "ingin", "halo", "tolong"]:
+            data["is_intent_only"] = True
+        elif len(lines) >= 3:
+            data["username"] = lines[0]
+            data["nama"] = lines[1]
+            data["kota"] = lines[2]
+        else:
+            data["is_intent_only"] = True
 
     return data
-
-# if __name__ == "__main__":
-#     print("--- Running Quick Test ---")
-    
-#     print(f"User: hi    -> Bot: {sapaan_cerdas('hi')}")
-#     print(f"User: hallo -> Bot: {sapaan_cerdas('hallo')}")
-    
-#     print(f"User: Pagi  -> Bot: {sapaan_cerdas('Pagi')}")
-#     print(f"User: Sore  -> Bot: {sapaan_cerdas('Sore')}")
-    
-#     print(f"User: haii  -> Bot: {sapaan_cerdas('haii')}")
-#     print(f"User: siaang -> Bot: {sapaan_cerdas('siaang')}")
-    
-#     print(f"User: ass   -> Bot: {sapaan_cerdas('ass')}")
-    
-#     print("--------------------------")
-

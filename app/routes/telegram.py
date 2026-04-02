@@ -1,14 +1,17 @@
+from typing import List, Any, Optional, Union
 import os, asyncio, httpx, random
 from fastapi import APIRouter
-from telethon import TelegramClient, events
+from telethon import TelegramClient, events, Button
 from pydantic import BaseModel
+import asyncio
+from datetime import datetime
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
-# api_id = 34612827
-# api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
-api_id = 37801379
-api_hash = 'e6c362149afcf16c1c10cb53b7cb984a'
+api_id = 34612827
+api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
+BOT_TOKEN = '8600839738:AAFGnqExWQE-Kp41q44GVVmeUQVf490-QPs'
+
 
 APP_ENV = os.getenv('APP_ENV', 'development')
 if APP_ENV == 'production':
@@ -31,53 +34,185 @@ class MessageRequest(BaseModel):
     chat_id: str
     message: str
 
-client = TelegramClient('sessions/jasindo', api_id, api_hash)
+class ButtonItem(BaseModel):
+    id: str
+    text: str
+
+class Payload(BaseModel):
+    text: str
+    buttons: List[ButtonItem]
+
+class MessageContent(BaseModel):
+    title: Optional[str] = ""
+    text: str
+    footer: Optional[str] = ""
+    buttons: Optional[List[ButtonItem]] = []
+
+class MessageRequest(BaseModel):
+    chat_id: str
+    message: Union[str, MessageContent, Any]
+
+
+client = TelegramClient('bot_session', api_id, api_hash)
+
+@client.on(events.NewMessage)
+async def debug_handler(event):
+    print(f"DEBUG: Ada pesan masuk: {event.raw_text}")
+
+async def start_bot():
+    await client.start(bot_token=BOT_TOKEN)
+    print("Bot is running via MTProto...")
+
+@client.on(events.NewMessage(pattern='/start'))
+async def start_handler(event):
+    try:
+        sender = await event.get_sender()
+        chat_id = event.chat_id
+        sender_name = getattr(sender, 'first_name', 'User')
+        
+        print(f"✅ User baru terdaftar: {sender_name} (ID: {chat_id})")
+
+        payload = {
+            'chatId': str(chat_id),
+            'sender_name': sender_name,
+            'username': getattr(sender, 'username', ''),
+            'type': 'user_registration', 
+            'date': str(event.date),
+            'text': event.raw_text 
+        }
+
+        # Kirim ke n8n Webhook
+        async with httpx.AsyncClient(verify=False) as c:
+            await c.post(N8N_WEBHOOK, json=payload, timeout=10)
+            
+        # Balasan ke User
+        await event.respond(
+            f"Halo **{sender_name}**!\n\n"
+            "Terima kasih telah mengaktifkan layanan notifikasi Jasindo. "
+            "Sekarang Anda dapat menerima update penagihan dan informasi lainnya langsung di sini."
+        )
+
+    except Exception as e:
+        print(f"❌ Error in start_handler: {e}")
+
+
+# client = TelegramClient('sessions/jasindo', api_id, api_hash)
+
+# @client.on(events.NewMessage(incoming=True))
+# async def handle_incoming(event):
+#     if event.out:
+#         return
+#     print("[DEBUG] INCOMING MESSAGE FULL OBJECT:")
+#     print(event.message.to_dict())
+
+#     reply_to_id = event.reply_to.reply_to_msg_id if event.reply_to else None
+#     sender = await event.get_sender()
+
+#     payload = {
+#         'chatId': str(event.chat_id),
+#         'messageId': str(event.id),
+#         'message': event.text or "",
+#         'sender_name': getattr(sender, 'first_name', 'User'),
+#         'is_reply': str(event.is_reply),
+#         'reply_to_id': str(reply_to_id) if reply_to_id else "",
+#         'date': str(event.date),
+#         'has_media': "false"
+#     }
+
+#     async with httpx.AsyncClient(verify=False) as c:
+#         try:
+#             if event.photo:
+#                 print("📸 [MEDIA] Detecting photo, downloading...", flush=True)
+#                 payload['has_media'] = "true"
+
+#                 path = await event.download_media(file='/tmp/')
+
+#                 try:
+#                     with open(path, 'rb') as f:
+#                         files = {'media': (os.path.basename(path), f, 'image/jpeg')}
+#                         r = await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
+#                     print(f"[N8N] Webhook Media sent: {r.status_code}", flush=True)
+#                 finally:
+#                     if os.path.exists(path):
+#                         os.remove(path)
+#             else:
+#                 r = await c.post(N8N_WEBHOOK, json=payload, timeout=10)
+#                 print(f"📡 [N8N] Webhook Text sent: {r.status_code}", flush=True)
+
+#         except Exception as e:
+#             print(f" [N8N] Error Detail: {type(e).__name__} - {e}", flush=True)
+
+# --- ENDPOINTS ---
+
+@client.on(events.CallbackQuery)
+async def handle_callback(event):
+    try:
+        sender = await event.get_sender()
+        choice_id = event.data.decode('utf-8')
+        sender_name = getattr(sender, 'first_name', 'User')
+        msg_id = event.message_id
+        
+        print(f"🔘 [CALLBACK] User {sender_name} ({sender.id}) klik: {choice_id}")
+
+        payload = {
+            'chatId': str(event.chat_id),
+            'messageId': str(msg_id),
+            'sender_name': sender_name,
+            'username': getattr(sender, 'username', ''),
+            'button_id': choice_id,
+            'original_msg_id': str(event.message_id),
+            'type': 'callback_query',
+            'timestamp': datetime.now().isoformat()
+        }
+
+        async with httpx.AsyncClient(verify=False) as c:
+            # Kirim data ke n8n
+            await c.post(N8N_WEBHOOK, json=payload, timeout=5)
+        await event.answer()
+
+    except Exception as e:
+        print(f"❌ Error Callback Forwarding: {e}")
+        try:
+            await event.answer(message="Gagal terhubung ke server internal.", alert=True)
+        except:
+            pass 
 
 @client.on(events.NewMessage(incoming=True))
 async def handle_incoming(event):
-    if event.out:
-        return
-    print("[DEBUG] INCOMING MESSAGE FULL OBJECT:")
-    print(event.message.to_dict())
+    if event.out: return
 
-    reply_to_id = event.reply_to.reply_to_msg_id if event.reply_to else None
     sender = await event.get_sender()
+    
+    reply_to_id = None
+    if event.reply_to:
+        reply_to_id = event.reply_to.reply_to_msg_id
 
     payload = {
         'chatId': str(event.chat_id),
         'messageId': str(event.id),
         'message': event.text or "",
         'sender_name': getattr(sender, 'first_name', 'User'),
-        'is_reply': str(event.is_reply),
-        'reply_to_id': str(reply_to_id) if reply_to_id else "",
-        'date': str(event.date),
+        'reply_to_id': str(reply_to_id) if reply_to_id else None, 
+        'type': 'new_message',
         'has_media': "false"
     }
 
     async with httpx.AsyncClient(verify=False) as c:
         try:
             if event.photo:
-                print("📸 [MEDIA] Detecting photo, downloading...", flush=True)
                 payload['has_media'] = "true"
-
                 path = await event.download_media(file='/tmp/')
-
                 try:
                     with open(path, 'rb') as f:
                         files = {'media': (os.path.basename(path), f, 'image/jpeg')}
-                        r = await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
-                    print(f"[N8N] Webhook Media sent: {r.status_code}", flush=True)
+                        await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
                 finally:
-                    if os.path.exists(path):
-                        os.remove(path)
+                    if os.path.exists(path): os.remove(path)
             else:
-                r = await c.post(N8N_WEBHOOK, json=payload, timeout=10)
-                print(f"📡 [N8N] Webhook Text sent: {r.status_code}", flush=True)
+                await c.post(N8N_WEBHOOK, json=payload, timeout=10)
 
         except Exception as e:
-            print(f" [N8N] Error Detail: {type(e).__name__} - {e}", flush=True)
-
-# --- ENDPOINTS ---
+            print(f"❌ Error Webhook: {e}")
 
 @router.post('/status')
 async def check_status():
@@ -101,6 +236,48 @@ async def verify(req: VerifyRequest):
     if not asyncio.get_event_loop().is_running():
          asyncio.create_task(client.run_until_disconnected())
     return {'status': 'login_success'}
+
+@router.post('/send_bc')
+async def send_bc(req: MessageRequest):
+    try:
+        clean_id = str(req.chat_id).replace('+', '').replace(' ', '')
+        recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
+        
+        msg_text = ""
+        markup = [] 
+
+        if hasattr(req.message, 'dict') or isinstance(req.message, dict):
+            data = req.message if isinstance(req.message, dict) else req.message.dict()
+            
+            title = data.get('title', '')
+            body_text = data.get('text', '')
+            footer = data.get('footer', '')
+            
+            parts = []
+            if title: parts.append(f"**{title}**")
+            if body_text: parts.append(body_text)
+            if footer: parts.append(f"__{footer}__")
+            msg_text = "\n\n".join(parts)
+            
+            raw_buttons = data.get('buttons', [])
+            for btn in raw_buttons:
+                markup.append([Button.inline(btn['text'], data=str(btn['id']).encode('utf-8'))])
+        else:
+            msg_text = str(req.message)
+
+        sent = await client.send_message(
+            recipient, 
+            msg_text, 
+            buttons=markup if markup else None, 
+            parse_mode='md',
+            link_preview=False
+        )
+
+        return {'status': 'sent', 'message_id': sent.id}
+
+    except Exception as e:
+        print(f"❌ Detail Error: {e}")
+        return {"status": "error", "detail": str(e)}
 
 @router.post('/send')
 async def send(req: MessageRequest):
@@ -126,6 +303,7 @@ async def send(req: MessageRequest):
             'date': str(sent.date),
             'delay': delay
         }
+    
     except Exception as e:
         print(f"[ERROR] Gagal mengirim pesan: {e}", flush=True)
         return {'status': 'error', 'message': str(e)}
