@@ -140,17 +140,21 @@ async def verify(req: VerifyRequest):
     await user_client.sign_in(req.phone, req.code)
     return {'status': 'login_success', 'message': 'User Account Jasindo Aktif'}
 
-@router.post('/send_bc')
+@router.post('/send')
 async def send_bc(req: MessageRequest):
     try:
-        if not bot_client.is_connected():
-            await bot_client.connect()
+        if not bot_client.is_connected(): await bot_client.connect()
+        if not user_client.is_connected(): await user_client.connect()
 
-        clean_id = str(req.chat_id).replace('+', '').replace(' ', '')
-        recipient = int(clean_id) if clean_id.replace('-', '').isdigit() else req.chat_id
+        target_id = str(req.chat_id).replace(' ', '').replace('+', '')
         
+        if target_id.replace('-', '').isdigit():
+            recipient = int(target_id)
+        else:
+            recipient = req.chat_id 
+
         msg_text = ""
-        markup = [] 
+        markup = None
 
         if isinstance(req.message, dict) or not isinstance(req.message, str):
             data = req.message if isinstance(req.message, dict) else req.message.dict()
@@ -161,20 +165,32 @@ async def send_bc(req: MessageRequest):
             msg_text = "\n\n".join(parts)
             
             raw_buttons = data.get('buttons', [])
-            markup = [[Button.inline(b['text'], data=str(b['id']).encode())] for b in raw_buttons]
+            if raw_buttons:
+                markup = [[Button.inline(b['text'], data=str(b['id']).encode())] for b in raw_buttons]
         else:
             msg_text = str(req.message)
 
-        sent = await bot_client.send_message(
-            recipient, 
-            msg_text, 
-            buttons=markup if markup else None, 
-            parse_mode='md'
-        )
-        return {'status': 'sent', 'message_id': sent.id, 'via': 'bot_official'}
+        if markup:
+            sent = await bot_client.send_message(recipient, msg_text, buttons=markup, parse_mode='md')
+            via = "bot_official"
+        else:
+            try:
+                sent = await user_client.send_message(recipient, msg_text, parse_mode='md')
+                via = "user_account"
+            except Exception:
+                sent = await bot_client.send_message(recipient, msg_text, parse_mode='md')
+                via = "bot_official_fallback"
+
+        return {
+            'status': 'sent', 
+            'message_id': sent.id, 
+            'via': via,
+            'recipient': target_id
+        }
 
     except Exception as e:
-        return {"status": "error", "detail": str(e)}
+        print(f"❌ Gagal kirim pesan: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 async def start_telegram_clients():
     # Start Bot
