@@ -140,57 +140,54 @@ async def verify(req: VerifyRequest):
     await user_client.sign_in(req.phone, req.code)
     return {'status': 'login_success', 'message': 'User Account Jasindo Aktif'}
 
-@router.post('/send')
-async def send_bc(req: MessageRequest):
+@router.post('/send-bot')
+async def send_via_bot(req: MessageRequest):
     try:
-        if not bot_client.is_connected(): await bot_client.connect()
-        if not user_client.is_connected(): await user_client.connect()
+        if not bot_client.is_connected(): 
+            await bot_client.connect()
 
-        target_id = str(req.chat_id).replace(' ', '').replace('+', '')
+    
+        recipient = int(req.chat_id) if req.chat_id.replace('-', '').isdigit() else req.chat_id
         
-        if target_id.replace('-', '').isdigit():
-            recipient = int(target_id)
-        else:
-            recipient = req.chat_id 
-
         msg_text = ""
         markup = None
-
-        if isinstance(req.message, dict) or not isinstance(req.message, str):
-            data = req.message if isinstance(req.message, dict) else req.message.dict()
-            parts = []
-            if data.get('title'): parts.append(f"**{data['title']}**")
-            parts.append(data.get('text', ''))
-            if data.get('footer'): parts.append(f"__{data['footer']}__")
-            msg_text = "\n\n".join(parts)
-            
-            raw_buttons = data.get('buttons', [])
+        if isinstance(req.message, dict):
+            msg_text = req.message.get('text', '')
+            raw_buttons = req.message.get('buttons', [])
             if raw_buttons:
                 markup = [[Button.inline(b['text'], data=str(b['id']).encode())] for b in raw_buttons]
         else:
             msg_text = str(req.message)
 
-        if markup:
-            sent = await bot_client.send_message(recipient, msg_text, buttons=markup, parse_mode='md')
-            via = "bot_official"
-        else:
-            try:
-                sent = await user_client.send_message(recipient, msg_text, parse_mode='md')
-                via = "user_account"
-            except Exception:
-                sent = await bot_client.send_message(recipient, msg_text, parse_mode='md')
-                via = "bot_official_fallback"
-
-        return {
-            'status': 'sent', 
-            'message_id': sent.id, 
-            'via': via,
-            'recipient': target_id
-        }
+        sent = await bot_client.send_message(recipient, msg_text, buttons=markup, parse_mode='md')
+        return {'status': 'success', 'via': 'bot', 'msg_id': sent.id}
 
     except Exception as e:
-        print(f"❌ Gagal kirim pesan: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"❌ Bot Error: {e}")
+        raise HTTPException(status_code=400, detail=f"Bot Gagal: {str(e)}")
+
+
+@router.post('/send-user')
+async def send_via_user(req: MessageRequest):
+    try:
+        if not user_client.is_connected(): 
+            await user_client.connect()
+        
+        if not await user_client.is_user_authorized():
+            raise HTTPException(status_code=401, detail="User Account belum login/verify")
+
+        target = req.chat_id.replace(' ', '').replace('+', '')
+        recipient = int(target) if target.isdigit() else target
+
+        msg_text = req.message['text'] if isinstance(req.message, dict) else str(req.message)
+        
+        sent = await user_client.send_message(recipient, msg_text, parse_mode='md')
+        return {'status': 'success', 'via': 'user_account', 'msg_id': sent.id}
+
+    except Exception as e:
+        print(f"❌ User Client Error: {e}")
+        # Jika error "Could not find input entity", artinya nomor/ID belum pernah interaksi
+        raise HTTPException(status_code=400, detail=f"Japri Gagal: {str(e)}")
 
 async def start_telegram_clients():
     # Start Bot
