@@ -8,24 +8,30 @@ from pathlib import Path
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
-api_id = 34612827
-api_hash = 'ef639f8a5b28c3dadb87c496062d308c'
-BOT_TOKEN = '8579601824:AAFO9KHocCIumFFnMrEuHoVrZpFZX79aab0'
+API_ID = int(os.getenv('TELEGRAM_API_ID', 34612827))
+API_HASH = os.getenv('TELEGRAM_API_HASH', 'ef639f8a5b28c3dadb87c496062d308c')
+BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '8600839738:AAFGnqExWQE-Kp41q44GVVmeUQVf490-QPs')
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 SESSION_DIR = os.path.join(BASE_DIR, 'sessions')
 
 if not os.path.exists(SESSION_DIR):
-    os.makedirs(SESSION_DIR, exist_ok=True)
-    print(f"📂 Folder session dibuat di: {SESSION_DIR}")
-
-bot_client = TelegramClient(os.path.join(SESSION_DIR, 'bot_official'), api_id, api_hash)
-user_client = TelegramClient(os.path.join(SESSION_DIR, 'user_account'), api_id, api_hash)
+    try:
+        os.makedirs(SESSION_DIR, exist_ok=True)
+        os.chmod(SESSION_DIR, 0o777) 
+        print(f"📂 Folder session berhasil dibuat di: {SESSION_DIR}")
+    except Exception as e:
+        print(f"⚠️ Gagal membuat folder session: {e}")
 
 APP_ENV = os.getenv('APP_ENV', 'development')
-N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_PROD') if APP_ENV == 'production' else os.getenv('N8N_WEBHOOK_DEV')
+N8N_WEBHOOK_DEV = os.getenv('N8N_WEBHOOK_DEV', 'https://n8n.asuransijasindo.co.id/webhook/telegram-dev')
+N8N_WEBHOOK_PROD = os.getenv('N8N_WEBHOOK_PROD', 'https://n8n.asuransijasindo.co.id/webhook/telegram-prod')
+
+N8N_WEBHOOK = N8N_WEBHOOK_PROD if APP_ENV == 'production' else N8N_WEBHOOK_DEV
 print(f"🚀 Running in {APP_ENV} mode. Webhook: {N8N_WEBHOOK}")
 
+bot_client = TelegramClient(os.path.join(SESSION_DIR, 'bot_official'), API_ID, API_HASH)
+user_client = TelegramClient(os.path.join(SESSION_DIR, 'user_account'), API_ID, API_HASH)
 
 class LoginRequest(BaseModel):
     phone: str
