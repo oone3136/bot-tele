@@ -81,35 +81,41 @@ async def bot_start_handler(event):
 
 @user_client.on(events.NewMessage(incoming=True))
 async def handle_incoming_user(event):
-    if event.out or not event.is_private:
+    if event.out:
         return
 
     sender = await event.get_sender()
     sender_name = getattr(sender, 'first_name', 'User')
-    
+    sender_id = str(event.chat_id)
+    is_bot = getattr(sender, 'bot', False) 
+
+    if is_bot:
+        
+        chat_type = 'bot_system_message'
+    elif event.is_private:
+        chat_type = 'user_private_chat'
+    elif event.is_group or event.is_channel:
+        chat_type = 'group_chat'
+    else:
+        chat_type = 'other'
+
     payload = {
-        'chatId': str(event.chat_id),
+        'chatId': sender_id,
         'messageId': str(event.id),
         'message': event.text or "",
         'sender_name': sender_name,
-        'type': 'user_private_chat',
+        'sender_username': getattr(sender, 'username', ''),
+        'type': chat_type, 
+        'is_bot_sender': is_bot,
         'has_media': "true" if event.photo else "false"
     }
 
+    # 4. Kirim ke n8n
     async with httpx.AsyncClient(verify=False) as c:
         try:
-            if event.photo:
-                path = await event.download_media(file='/tmp/')
-                try:
-                    with open(path, 'rb') as f:
-                        files = {'media': (os.path.basename(path), f, 'image/jpeg')}
-                        await c.post(N8N_WEBHOOK, data=payload, files=files, timeout=15)
-                finally:
-                    if os.path.exists(path): os.remove(path)
-            else:
-                await c.post(N8N_WEBHOOK, json=payload, timeout=10)
+            await c.post(N8N_WEBHOOK, json=payload, timeout=10)
         except Exception as e:
-            print(f"❌ Error Webhook User Client: {e}")
+            print(f"❌ Error Webhook: {e}")
 
 
 @router.post('/status')
