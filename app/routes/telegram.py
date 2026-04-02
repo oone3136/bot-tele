@@ -22,13 +22,9 @@ APP_ENV = os.getenv('APP_ENV', 'development')
 N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_PROD') if APP_ENV == 'production' else os.getenv('N8N_WEBHOOK_DEV')
 print(f"🚀 Running in {APP_ENV} mode. Webhook: {N8N_WEBHOOK}")
 
-# --- CLIENT INITIALIZATION ---
-# 1. Bot Client (Untuk handle /start dan tombol)
 bot_client = TelegramClient(os.path.join(SESSION_DIR, 'bot_official'), api_id, api_hash)
-# 2. User Client (Untuk handle chat pribadi/japri ke nomor HP)
 user_client = TelegramClient(os.path.join(SESSION_DIR, 'user_account'), api_id, api_hash)
 
-# --- MODELS ---
 class LoginRequest(BaseModel):
     phone: str
 
@@ -50,7 +46,6 @@ class MessageRequest(BaseModel):
     chat_id: str
     message: Union[str, MessageContent, Any]
 
-# --- HANDLERS (BOT CLIENT) ---
 @bot_client.on(events.NewMessage(pattern='/start'))
 async def bot_start_handler(event):
     try:
@@ -76,10 +71,8 @@ async def bot_start_handler(event):
     except Exception as e:
         print(f"❌ Error Bot Start: {e}")
 
-# --- HANDLERS (USER CLIENT - JAPRI) ---
 @user_client.on(events.NewMessage(incoming=True))
 async def handle_incoming_user(event):
-    # Hanya proses jika chat pribadi (bukan grup/channel) dan bukan pesan keluar
     if event.out or not event.is_private:
         return
 
@@ -110,7 +103,6 @@ async def handle_incoming_user(event):
         except Exception as e:
             print(f"❌ Error Webhook User Client: {e}")
 
-# --- API ENDPOINTS ---
 
 @router.post('/status')
 async def check_status():
@@ -143,7 +135,6 @@ async def verify(req: VerifyRequest):
 @router.post('/send_bc')
 async def send_bc(req: MessageRequest):
     try:
-        # Gunakan bot_client untuk broadcast agar lebih aman dari limit
         if not bot_client.is_connected():
             await bot_client.connect()
 
@@ -177,14 +168,11 @@ async def send_bc(req: MessageRequest):
     except Exception as e:
         return {"status": "error", "detail": str(e)}
 
-# --- STARTUP LOGIC ---
-# Panggil fungsi ini di main.py saat startup FastAPI
 async def start_telegram_clients():
     # Start Bot
     await bot_client.start(bot_token=BOT_TOKEN)
     print("🤖 Bot Official: Online")
 
-    # Start User Account (Jika sudah login)
     await user_client.connect()
     if await user_client.is_user_authorized():
         await user_client.start()
