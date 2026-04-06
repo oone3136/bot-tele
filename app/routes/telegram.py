@@ -193,21 +193,8 @@ async def send_via_user(req: MessageRequest):
 
     except Exception as e:
         print(f"❌ User Client Error: {e}")
-        # Jika error "Could not find input entity", artinya nomor/ID belum pernah interaksi
         raise HTTPException(status_code=400, detail=f"Japri Gagal: {str(e)}")
     
-@router.post('/send-user')
-async def send_via_user(req: MessageRequest):
-    try:
-        if not user_client.is_connected(): await user_client.connect()
-        target = str(req.chat_id).replace(' ', '').replace('+', '')
-        recipient = int(target) if target.isdigit() else target
-        msg_text = req.message['text'] if isinstance(req.message, dict) else str(req.message)
-        
-        sent = await user_client.send_message(recipient, msg_text, parse_mode='md')
-        return {'status': 'success', 'msg_id': sent.id}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
 
 async def start_telegram_clients():
     # Start Bot
