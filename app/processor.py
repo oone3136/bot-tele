@@ -64,7 +64,7 @@ def ekstrak_registrasi(teks):
             
             if value_input:
                 for key, synonyms in label_map.items():
-                    match, score = process.extractOne(label_input, synonyms, scorer=fuzz.WRATIO)
+                    match, score = process.extractOne(label_input, synonyms, scorer=fuzz.WRatio)
                     if score > 80:
                         data[key] = value_input
                         found_with_label = True
