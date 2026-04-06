@@ -197,7 +197,6 @@ async def send_via_user(req: MessageRequest):
     
 
 async def start_telegram_clients():
-    # Start Bot
     await bot_client.start(bot_token=BOT_TOKEN)
     print("🤖 Bot Official: Online")
 
