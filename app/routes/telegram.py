@@ -72,10 +72,6 @@ async def bot_start_handler(event):
         async with httpx.AsyncClient(verify=False) as c:
             await c.post(N8N_WEBHOOK, json=payload, timeout=10)
             
-        await event.respond(
-            f"Halo **{sender_name}**!\n\n"
-            "Terima kasih telah mengaktifkan layanan notifikasi Jasindo via Bot."
-        )
     except Exception as e:
         print(f"❌ Error Bot Start: {e}")
 
