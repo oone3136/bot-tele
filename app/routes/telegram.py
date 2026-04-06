@@ -75,10 +75,22 @@ async def bot_start_handler(event):
     except Exception as e:
         print(f"❌ Error Bot Start: {e}")
 
+async def get_reply_data(event):
+    if event.is_reply:
+        reply_msg = await event.get_reply_message()
+        if reply_msg:
+            return {
+                'reply_to_msg_id': str(reply_msg.id),
+                'reply_text': reply_msg.text or ""
+            }
+    return {'reply_to_msg_id': None, 'reply_text': None}
+
 @user_client.on(events.NewMessage(incoming=True))
 async def handle_incoming_user(event):
     if event.out:
         return
+    
+    reply_data = await get_reply_data(event)
 
     sender = await event.get_sender()
     sender_name = getattr(sender, 'first_name', 'User')
@@ -103,7 +115,9 @@ async def handle_incoming_user(event):
         'sender_username': getattr(sender, 'username', ''),
         'type': chat_type, 
         'is_bot_sender': is_bot,
-        'has_media': "true" if event.photo else "false"
+        'has_media': "true" if event.photo else "false",
+        'is_reply': event.is_reply,
+        **reply_data
     }
 
     # 4. Kirim ke n8n
