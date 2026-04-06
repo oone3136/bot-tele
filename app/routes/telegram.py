@@ -12,16 +12,7 @@ API_ID = int(os.getenv('TELEGRAM_API_ID', 34612827))
 API_HASH = os.getenv('TELEGRAM_API_HASH', 'ef639f8a5b28c3dadb87c496062d308c')
 BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '8600839738:AAFGnqExWQE-Kp41q44GVVmeUQVf490-QPs')
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-SESSION_DIR = os.path.join(BASE_DIR, 'sessions')
-
-if not os.path.exists(SESSION_DIR):
-    try:
-        os.makedirs(SESSION_DIR, exist_ok=True)
-        os.chmod(SESSION_DIR, 0o777) 
-        print(f"📂 Folder session berhasil dibuat di: {SESSION_DIR}")
-    except Exception as e:
-        print(f"⚠️ Gagal membuat folder session: {e}")
+SESSION_DIR = Path("/code/sessions")
 
 APP_ENV = os.getenv('APP_ENV', 'development')
 N8N_WEBHOOK_DEV = os.getenv('N8N_WEBHOOK_DEV', 'https://n8n.asuransijasindo.co.id/webhook/telegram-dev')
@@ -204,6 +195,19 @@ async def send_via_user(req: MessageRequest):
         print(f"❌ User Client Error: {e}")
         # Jika error "Could not find input entity", artinya nomor/ID belum pernah interaksi
         raise HTTPException(status_code=400, detail=f"Japri Gagal: {str(e)}")
+    
+@router.post('/send-user')
+async def send_via_user(req: MessageRequest):
+    try:
+        if not user_client.is_connected(): await user_client.connect()
+        target = str(req.chat_id).replace(' ', '').replace('+', '')
+        recipient = int(target) if target.isdigit() else target
+        msg_text = req.message['text'] if isinstance(req.message, dict) else str(req.message)
+        
+        sent = await user_client.send_message(recipient, msg_text, parse_mode='md')
+        return {'status': 'success', 'msg_id': sent.id}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 async def start_telegram_clients():
     # Start Bot
