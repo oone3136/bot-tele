@@ -98,14 +98,25 @@ async def process_and_send_to_n8n(event, source_type):
                 media_buffer = io.BytesIO()
                 await event.download_media(file=media_buffer)
                 media_buffer.seek(0)
-                filename = "image.jpg" if event.photo else "file"
-                files = {'file': (filename, media_buffer, 'application/octet-stream')}
+                if event.photo:
+                    filename = "image.jpg"
+                    content_type = "image/jpeg"
+                elif event.document:
+                    content_type = event.document.mime_type or "application/octet-stream"
+                    filename = "file"
+                    for attr in event.document.attributes:
+                        if hasattr(attr, 'file_name'):
+                            filename = attr.file_name
+                else:
+                    filename = "file"
+                    content_type = "application/octet-stream"
+                files = {'file': (filename, media_buffer, content_type)}
                 
-                await client.post(N8N_WEBHOOK, data=payload, files=files, timeout=60)
+                response = await client.post(N8N_WEBHOOK, data=payload, files=files, timeout=60)
             else:
-                await client.post(N8N_WEBHOOK, json=payload, timeout=10)
+                response = await client.post(N8N_WEBHOOK, json=payload, timeout=10)
                 
-        print(f"✅ Sent from {source_type}: {event.id}")
+        print(f"✅ Sent from {source_type}: {event.id }| Status: {response.status_code}")
     except Exception as e:
         print(f"❌ Error {source_type}: {e}")
 
