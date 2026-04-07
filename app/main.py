@@ -16,33 +16,39 @@ async def lifespan(app: FastAPI):
     logger.info("🚀 [PYTHON] Starting Telegram Services...")
     try:
         await telegram.start_telegram_clients()
-        
         app.state.tg_bot_task = asyncio.create_task(
             telegram.bot_client.run_until_disconnected()
         )
-        app.state.tg_user_task = asyncio.create_task(
-            telegram.user_client.run_until_disconnected()
-        )
+        if await telegram.user_client.is_user_authorized():
+            app.state.tg_user_task = asyncio.create_task(
+                telegram.user_client.run_until_disconnected()
+            )
+            logger.info("✅ [PYTHON] User Client Task started.")
+        else:
+            app.state.tg_user_task = None
+            logger.warning("⚠️ [PYTHON] User Client standby (belum login). Task tidak dijalankan.")
         
-        logger.info("✅ [PYTHON] All Telegram Clients are Online in Background!")
+        logger.info("✅ [PYTHON] Telegram Service Initialization complete!")
+        
     except Exception as e:
         logger.error(f"❌ [PYTHON] Gagal menyalakan layanan Telegram: {e}")
     
     yield  
-    
     logger.info("[PYTHON] Disconnecting Telegram Clients...")
     
-    if hasattr(app.state, 'tg_bot_task'): app.state.tg_bot_task.cancel()
-    if hasattr(app.state, 'tg_user_task'): app.state.tg_user_task.cancel()
+    if hasattr(app.state, 'tg_bot_task') and app.state.tg_bot_task:
+        app.state.tg_bot_task.cancel()
+    if hasattr(app.state, 'tg_user_task') and app.state.tg_user_task:
+        app.state.tg_user_task.cancel()
 
+    # Disconnect secara bersih
     try:
         if telegram.bot_client.is_connected():
             await telegram.bot_client.disconnect()
         if telegram.user_client.is_connected():
             await telegram.user_client.disconnect()
-    except: pass
-
-app = FastAPI(title="Unified AI Service Jasindo", lifespan=lifespan)
+    except Exception as e:
+        logger.error(f"Error during disconnect: {e}")
 
 class UserInput(BaseModel):
     text: str
