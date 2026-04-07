@@ -80,45 +80,52 @@ async def process_and_send_to_n8n(event, source_type):
     try:
         reply_data = await get_reply_data(event)
         sender = await event.get_sender()
-        sender_name = getattr(sender, 'first_name', 'User')
+        
+        print(f"DEBUG: Event Media Check -> {event.media}")
+        
         payload = {
             'chatId': str(event.chat_id),
             'messageId': str(event.id),
             'message': event.text or "",
-            'sender_name': sender_name,
-            'sender_username': getattr(sender, 'username', ''),
+            'sender_name': getattr(sender, 'first_name', 'User'),
             'type': source_type, 
             'has_media': "true" if event.media else "false",
-            'is_reply': event.is_reply,
             **reply_data
         }
+
+        form_data = {k: str(v) for k, v in payload.items()}
 
         async with httpx.AsyncClient(verify=False) as client:
             if event.media:
                 media_buffer = io.BytesIO()
-                await event.download_media(file=media_buffer)
-                media_buffer.seek(0)
-                if event.photo:
-                    filename = "image.jpg"
-                    content_type = "image/jpeg"
-                elif event.document:
-                    content_type = event.document.mime_type or "application/octet-stream"
-                    filename = "file"
-                    for attr in event.document.attributes:
-                        if hasattr(attr, 'file_name'):
-                            filename = attr.file_name
-                else:
-                    filename = "file"
-                    content_type = "application/octet-stream"
-                files = {'file': (filename, media_buffer, content_type)}
+                path = await event.download_media(file=media_buffer)
                 
-                response = await client.post(N8N_WEBHOOK, data=payload, files=files, timeout=60)
+                if path is not None or event.photo:
+                    media_buffer.seek(0)
+                    
+                    if event.photo:
+                        filename, content_type = "image.jpg", "image/jpeg"
+                    elif event.document:
+                        content_type = event.document.mime_type or "application/octet-stream"
+                        filename = "file"
+                        for attr in event.document.attributes:
+                            if hasattr(attr, 'file_name'): filename = attr.file_name
+                    else:
+                        filename, content_type = "file", "application/octet-stream"
+
+                    files = {'file': (filename, media_buffer, content_type)}
+                    
+                    response = await client.post(N8N_WEBHOOK, data=form_data, files=files, timeout=60)
+                else:
+                    print("Media terdeteksi tapi gagal didownload.")
+                    response = await client.post(N8N_WEBHOOK, json=payload, timeout=10)
             else:
                 response = await client.post(N8N_WEBHOOK, json=payload, timeout=10)
                 
-        print(f"✅ Sent from {source_type}: {event.id }| Status: {response.status_code}")
+        print(f" Sent from {source_type}: {event.id} | Status: {response.status_code}")
+        
     except Exception as e:
-        print(f"❌ Error {source_type}: {e}")
+        print(f" Error {source_type}: {e}")
 
 
 @router.post('/status')
