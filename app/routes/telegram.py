@@ -15,7 +15,7 @@ BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '8572958573:AAGbq4AyTMUgBExkA2Kk5xni
 SESSION_DIR = Path("/code/sessions")
 
 APP_ENV = os.getenv('APP_ENV', 'development')
-N8N_WEBHOOK_DEV = os.getenv('N8N_WEBHOOK_DEV', 'https://n8n.asuransijasindo.co.id/webhook/telegram-dev')
+N8N_WEBHOOK_DEV = os.getenv('N8N_WEBHOOK_DEV', 'https://n8n.asuransijasindo.co.id/webhook/telegram')
 N8N_WEBHOOK_PROD = os.getenv('N8N_WEBHOOK_PROD', 'https://n8n.asuransijasindo.co.id/webhook/telegram-prod')
 
 N8N_WEBHOOK = N8N_WEBHOOK_PROD if APP_ENV == 'production' else N8N_WEBHOOK_DEV
