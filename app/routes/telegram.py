@@ -102,7 +102,7 @@ async def process_and_send_to_n8n(event, source_type):
                 buffer.seek(0)
                 
                 file_size = buffer.getbuffer().nbytes
-                print(f"📦 Mengirim file: {file_size} bytes")
+                print(f" Mengirim file: {file_size} bytes")
                 files = {
                     'file': ('image.jpg', buffer, 'image/jpeg')
                 }
