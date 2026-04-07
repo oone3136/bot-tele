@@ -1,5 +1,5 @@
 from typing import List, Any, Optional, Union
-import os, asyncio, httpx
+import os, asyncio, httpx, io
 from fastapi import APIRouter, HTTPException
 from telethon import TelegramClient, events, Button
 from pydantic import BaseModel
@@ -81,43 +81,45 @@ async def handle_incoming_user(event):
     if event.out:
         return
 
-    # 1. Ambil data pengirim
     sender = await event.get_sender()
     sender_name = getattr(sender, 'first_name', 'User')
     
-    # 2. Siapkan payload dasar (semua harus string/text karena ini multipart)
     payload = {
         'chatId': str(event.chat_id),
         'messageId': str(event.id),
         'message': event.text or "",
         'sender_name': sender_name,
-        'has_media': "true" if event.media else "false"
+        'sender_username': getattr(sender, 'username', ''),
+        'has_media': "true" if event.media else "false",
     }
 
-    files = {}
-    
-    if event.media:
-        media_buffer = io.BytesIO()
-        await event.download_media(file=media_buffer)
-        media_buffer.seek(0) 
-        filename = "media_file"
-        if event.photo:
-            filename = "image.jpg"
-        elif event.document:
-            filename = event.document.attributes[0].file_name if hasattr(event.document.attributes[0], 'file_name') else "file"
-
-        files = {'file': (filename, media_buffer.read())}
-
-    async with httpx.AsyncClient(verify=False) as client:
-        try:
-            if files:
-                response = await client.post(N8N_WEBHOOK, data=payload, files=files, timeout=30)
+    try:
+        async with httpx.AsyncClient(verify=False) as client:
+            if event.media:
+                media_buffer = io.BytesIO()
+                await event.download_media(file=media_buffer)
+                media_buffer.seek(0)
+                
+                filename = "image.jpg" if event.photo else "file"
+                
+                files = {'file': (filename, media_buffer, 'application/octet-stream')}
+                
+                response = await client.post(
+                    N8N_WEBHOOK, 
+                    data=payload,
+                    files=files, 
+                    timeout=60
+                )
             else:
-                response = await client.post(N8N_WEBHOOK, json=payload, timeout=10)
+                response = await client.post(
+                    N8N_WEBHOOK, 
+                    json=payload, 
+                    timeout=10
+                )
             
-            print(f"✅ Terkirim: {response.status_code}")
-        except Exception as e:
-            print(f"❌ Error Webhook: {e}")
+            print(f"✅ Status: {response.status_code}")
+    except Exception as e:
+        print(f"❌ Error Webhook: {e}")
 
 
 @router.post('/status')
