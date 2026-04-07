@@ -58,7 +58,7 @@ async def get_reply_data(event):
 
 @bot_client.on(events.NewMessage(incoming=True))
 async def bot_handler(event):
-    await process_and_send_to_n8n(event, "BOT_OFFICIAL")
+    await process_and_send_to_n8n(event, "bot_system_message")
 
 @user_client.on(events.NewMessage(incoming=True))
 async def user_handler(event):
@@ -76,7 +76,7 @@ async def user_handler(event):
     if is_sender_bot and event.is_private:
         return
 
-    await process_and_send_to_n8n(event, "USER_ACCOUNT")
+    await process_and_send_to_n8n(event, "user_private_chat")
 
 
 async def process_and_send_to_n8n(event, source_type):
@@ -111,71 +111,6 @@ async def process_and_send_to_n8n(event, source_type):
         print(f"✅ Sent from {source_type}: {event.id}")
     except Exception as e:
         print(f"❌ Error {source_type}: {e}")
-# @user_client.on(events.NewMessage(incoming=True))
-# async def handle_incoming_user(event):
-#     if event.out:
-#         return
-#     reply_data = await get_reply_data(event)
-
-#     sender = await event.get_sender()
-#     sender_name = getattr(sender, 'first_name', 'User')
-#     sender_id = str(event.chat_id)
-
-#     is_bot = getattr(sender, 'bot', False)
-
-#     if is_bot:
-#         chat_type = 'bot_system_message'
-
-#     elif event.is_private:
-#         chat_type = 'user_private_chat'
-
-#     elif event.is_group or event.is_channel:
-#         chat_type = 'group_chat'
-
-#     else:
-
-#         chat_type = 'other'
-    
-#     payload = {
-#         'chatId': sender_id,
-#         'messageId': str(event.id),
-#         'message': event.text or "",
-#         'sender_name': sender_name,
-#         'sender_username': getattr(sender, 'username', ''),
-#         'type': chat_type,
-#         'is_bot_sender': is_bot,
-#         'has_media': "true" if event.media else "false",
-#         'is_reply': event.is_reply,
-#         **reply_data
-#     }
-
-#     try:
-#         async with httpx.AsyncClient(verify=False) as client:
-#             if event.media:
-#                 media_buffer = io.BytesIO()
-#                 await event.download_media(file=media_buffer)
-#                 media_buffer.seek(0)
-                
-#                 filename = "image.jpg" if event.photo else "file"
-                
-#                 files = {'file': (filename, media_buffer, 'application/octet-stream')}
-                
-#                 response = await client.post(
-#                     N8N_WEBHOOK, 
-#                     data=payload,
-#                     files=files, 
-#                     timeout=60
-#                 )
-#             else:
-#                 response = await client.post(
-#                     N8N_WEBHOOK, 
-#                     json=payload, 
-#                     timeout=10
-#                 )
-            
-#             print(f"✅ Status: {response.status_code}")
-#     except Exception as e:
-#         print(f"❌ Error Webhook: {e}")
 
 
 @router.post('/status')
@@ -279,11 +214,12 @@ async def send_via_user(req: MessageRequest):
 async def start_telegram_clients():
     global BOT_ID
     try:
-        await bot_client.start(bot_token=BOT_TOKEN)
+        if not bot_client.is_connected():
+            await bot_client.start(bot_token=BOT_TOKEN)
+        
         me = await bot_client.get_me()
         BOT_ID = me.id
-        await user_client.start()
-        print("🤖 Bot Official: Online")
+        print(f"🤖 Bot Official: Online (ID: {BOT_ID})")
     except Exception as e:
         print(f"❌ Gagal start Bot: {e}")
     try:
@@ -291,9 +227,10 @@ async def start_telegram_clients():
         is_authorized = await user_client.is_user_authorized()
         
         if is_authorized:
-            print(" User Account: Online")
+            await user_client.start()
+            print("👤 User Account: Online")
         else:
-            print("User Account: Belum login. Silakan hit /telegram/login")
+            print("⚠️ User Account: Belum login. Silakan hit /telegram/login")
             
     except Exception as e:
-        print(f"ℹ User Account: Standby (Status: {e})")
+        print(f"ℹ️ User Account: Standby (Status: {e})")
