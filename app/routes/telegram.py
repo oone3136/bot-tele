@@ -80,41 +80,42 @@ async def get_reply_data(event):
 async def handle_incoming_user(event):
     if event.out:
         return
-    
-    reply_data = await get_reply_data(event)
 
+    # 1. Ambil data pengirim
     sender = await event.get_sender()
     sender_name = getattr(sender, 'first_name', 'User')
-    sender_id = str(event.chat_id)
-    is_bot = getattr(sender, 'bot', False) 
-
-    if is_bot:
-        
-        chat_type = 'bot_system_message'
-    elif event.is_private:
-        chat_type = 'user_private_chat'
-    elif event.is_group or event.is_channel:
-        chat_type = 'group_chat'
-    else:
-        chat_type = 'other'
-
+    
+    # 2. Siapkan payload dasar (semua harus string/text karena ini multipart)
     payload = {
-        'chatId': sender_id,
+        'chatId': str(event.chat_id),
         'messageId': str(event.id),
         'message': event.text or "",
         'sender_name': sender_name,
-        'sender_username': getattr(sender, 'username', ''),
-        'type': chat_type, 
-        'is_bot_sender': is_bot,
-        'has_media': "true" if event.photo else "false",
-        'is_reply': event.is_reply,
-        **reply_data
+        'has_media': "true" if event.media else "false"
     }
 
-    # 4. Kirim ke n8n
-    async with httpx.AsyncClient(verify=False) as c:
+    files = {}
+    
+    if event.media:
+        media_buffer = io.BytesIO()
+        await event.download_media(file=media_buffer)
+        media_buffer.seek(0) 
+        filename = "media_file"
+        if event.photo:
+            filename = "image.jpg"
+        elif event.document:
+            filename = event.document.attributes[0].file_name if hasattr(event.document.attributes[0], 'file_name') else "file"
+
+        files = {'file': (filename, media_buffer.read())}
+
+    async with httpx.AsyncClient(verify=False) as client:
         try:
-            await c.post(N8N_WEBHOOK, json=payload, timeout=10)
+            if files:
+                response = await client.post(N8N_WEBHOOK, data=payload, files=files, timeout=30)
+            else:
+                response = await client.post(N8N_WEBHOOK, json=payload, timeout=10)
+            
+            print(f"✅ Terkirim: {response.status_code}")
         except Exception as e:
             print(f"❌ Error Webhook: {e}")
 
