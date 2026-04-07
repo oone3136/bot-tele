@@ -60,15 +60,20 @@ async def get_reply_data(event):
 async def bot_handler(event):
     await process_and_send_to_n8n(event, "bot_system_message")
 
-@user_client.on(events.NewMessage()) 
+@user_client.on(events.NewMessage(incoming=True))
 async def user_handler(event):
-    if event.chat_id == BOT_ID:
-        await process_and_send_to_n8n(event, "bot_system_message")
-        return 
     if event.out: 
         return
+
     sender = await event.get_sender()
-    if getattr(sender, 'bot', False) and event.is_private:
+    sender_id = event.sender_id
+    chat_id = event.chat_id
+
+    if chat_id == BOT_ID:
+        return 
+
+    is_sender_bot = getattr(sender, 'bot', False)
+    if is_sender_bot and event.is_private:
         return
 
     await process_and_send_to_n8n(event, "user_private_chat")
