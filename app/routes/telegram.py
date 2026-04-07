@@ -24,6 +24,7 @@ print(f"🚀 Running in {APP_ENV} mode. Webhook: {N8N_WEBHOOK}")
 bot_client = TelegramClient(os.path.join(SESSION_DIR, 'bot_official'), API_ID, API_HASH)
 user_client = TelegramClient(os.path.join(SESSION_DIR, 'user_account'), API_ID, API_HASH)
 
+
 class LoginRequest(BaseModel):
     phone: str
 
@@ -54,21 +55,28 @@ async def get_reply_data(event):
                 'reply_text': reply_msg.text or ""
             }
     return {'reply_to_msg_id': None, 'reply_text': None}
-@bot_client.on(events.NewMessage(incoming=True)) # Tambahkan incoming=True
+
+@bot_client.on(events.NewMessage(incoming=True))
 async def bot_handler(event):
-    sender = await event.get_sender()
-    if not sender: return
-    
-    await process_and_send_to_n8n(event, "bot")
+    await process_and_send_to_n8n(event, "BOT_OFFICIAL")
 
 @user_client.on(events.NewMessage(incoming=True))
 async def user_handler(event):
-    if event.out: return
-    
-    # Mencegah user_client memproses pesan yang masuk ke BOT 
-    # (Jika bot & user login di nomor yang berbeda, ini jarang terjadi, 
-    # tapi jika dalam satu grup, ini penyebab duplikatnya)
-    await process_and_send_to_n8n(event, "user")
+    if event.out: 
+        return
+
+    sender = await event.get_sender()
+    sender_id = event.sender_id
+    chat_id = event.chat_id
+
+    if chat_id == BOT_ID:
+        return 
+
+    is_sender_bot = getattr(sender, 'bot', False)
+    if is_sender_bot and event.is_private:
+        return
+
+    await process_and_send_to_n8n(event, "USER_ACCOUNT")
 
 
 async def process_and_send_to_n8n(event, source_type):
@@ -269,8 +277,12 @@ async def send_via_user(req: MessageRequest):
     
 
 async def start_telegram_clients():
+    global BOT_ID
     try:
         await bot_client.start(bot_token=BOT_TOKEN)
+        me = await bot_client.get_me()
+        BOT_ID = me.id
+        await user_client.start()
         print("🤖 Bot Official: Online")
     except Exception as e:
         print(f"❌ Gagal start Bot: {e}")
@@ -279,7 +291,6 @@ async def start_telegram_clients():
         is_authorized = await user_client.is_user_authorized()
         
         if is_authorized:
-            await user_client.start()
             print(" User Account: Online")
         else:
             print("User Account: Belum login. Silakan hit /telegram/login")
