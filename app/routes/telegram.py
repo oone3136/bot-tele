@@ -80,17 +80,38 @@ async def get_reply_data(event):
 async def handle_incoming_user(event):
     if event.out:
         return
+    reply_data = await get_reply_data(event)
 
     sender = await event.get_sender()
     sender_name = getattr(sender, 'first_name', 'User')
+    sender_id = str(event.chat_id)
+
+    is_bot = getattr(sender, 'bot', False)
+
+    if is_bot:
+        chat_type = 'bot_system_message'
+
+    elif event.is_private:
+        chat_type = 'user_private_chat'
+
+    elif event.is_group or event.is_channel:
+        chat_type = 'group_chat'
+
+    else:
+
+        chat_type = 'other'
     
     payload = {
-        'chatId': str(event.chat_id),
+        'chatId': sender_id,
         'messageId': str(event.id),
         'message': event.text or "",
         'sender_name': sender_name,
         'sender_username': getattr(sender, 'username', ''),
+        'type': chat_type,
+        'is_bot_sender': is_bot,
         'has_media': "true" if event.media else "false",
+        'is_reply': event.is_reply,
+        **reply_data
     }
 
     try:
