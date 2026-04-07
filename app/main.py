@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):
         logger.error(f"❌ [PYTHON] Gagal menyalakan layanan Telegram: {e}")
     
     yield  
+    
     logger.info("[PYTHON] Disconnecting Telegram Clients...")
     
     if hasattr(app.state, 'tg_bot_task') and app.state.tg_bot_task:
@@ -41,7 +42,6 @@ async def lifespan(app: FastAPI):
     if hasattr(app.state, 'tg_user_task') and app.state.tg_user_task:
         app.state.tg_user_task.cancel()
 
-    # Disconnect secara bersih
     try:
         if telegram.bot_client.is_connected():
             await telegram.bot_client.disconnect()
@@ -49,6 +49,8 @@ async def lifespan(app: FastAPI):
             await telegram.user_client.disconnect()
     except Exception as e:
         logger.error(f"Error during disconnect: {e}")
+
+app = FastAPI(title="Unified AI Service Jasindo", lifespan=lifespan)
 
 class UserInput(BaseModel):
     text: str
