@@ -10,7 +10,7 @@ router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
 API_ID = int(os.getenv('TELEGRAM_API_ID', 34612827))
 API_HASH = os.getenv('TELEGRAM_API_HASH', 'ef639f8a5b28c3dadb87c496062d308c')
-BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '8600839738:AAFGnqExWQE-Kp41q44GVVmeUQVf490-QPs')
+BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '8579601824:AAFO9KHocCIumFFnMrEuHoVrZpFZX79aab0')
 
 SESSION_DIR = Path("/code/sessions")
 
