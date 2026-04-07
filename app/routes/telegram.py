@@ -8,9 +8,9 @@ from pathlib import Path
 
 router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 
-API_ID = int(os.getenv('TELEGRAM_API_ID', 34612827))
-API_HASH = os.getenv('TELEGRAM_API_HASH', 'ef639f8a5b28c3dadb87c496062d308c')
-BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '8579601824:AAFO9KHocCIumFFnMrEuHoVrZpFZX79aab0')
+API_ID = int(os.getenv('TELEGRAM_API_ID', 37801379))
+API_HASH = os.getenv('TELEGRAM_API_HASH', 'e6c362149afcf16c1c10cb53b7cb984a')
+BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '8572958573:AAGbq4AyTMUgBExkA2Kk5xnixSjYNN4gwEo')
 
 SESSION_DIR = Path("/code/sessions")
 
