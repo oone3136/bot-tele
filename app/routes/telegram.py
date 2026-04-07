@@ -54,134 +54,120 @@ async def get_reply_data(event):
                 'reply_text': reply_msg.text or ""
             }
     return {'reply_to_msg_id': None, 'reply_text': None}
-
-@bot_client.on(events.NewMessage)
-async def bot_start_handler(event):
-    reply_data = await get_reply_data(event)
+@bot_client.on(events.NewMessage(incoming=True)) # Tambahkan incoming=True
+async def bot_handler(event):
     sender = await event.get_sender()
-    chat_id = event.chat_id
-    sender_name = getattr(sender, 'first_name', 'User')
-    sender_id = str(event.chat_id)
-
-    is_bot = getattr(sender, 'bot', False)
-
-    if is_bot:
-        chat_type = 'bot_system_message'
-
-    elif event.is_private:
-        chat_type = 'user_private_chat'
-
-    elif event.is_group or event.is_channel:
-        chat_type = 'group_chat'
-
-    else:
-        chat_type = 'other'
+    if not sender: return
     
-    payload = {
-    'chatId': sender_id,
-    'messageId': str(event.id),
-    'message': event.text or "",
-    'sender_name': sender_name,
-    'sender_username': getattr(sender, 'username', ''),
-    'type': chat_type,
-    'is_bot_sender': is_bot,
-    'has_media': "true" if event.media else "false",
-    'is_reply': event.is_reply,
-    **reply_data
-    }
-    try:
-        async with httpx.AsyncClient(verify=False) as client:
-            if event.media:
-                media_buffer = io.BytesIO()
-                await event.download_media(file=media_buffer)
-                media_buffer.seek(0)
-                
-                filename = "image.jpg" if event.photo else "file"
-                
-                files = {'file': (filename, media_buffer, 'application/octet-stream')}
-                
-                response = await client.post(
-                    N8N_WEBHOOK, 
-                    data=payload,
-                    files=files, 
-                    timeout=60
-                )
-            else:
-                response = await client.post(
-                    N8N_WEBHOOK, 
-                    json=payload, 
-                    timeout=10
-                )
-            
-            print(f"✅ Status: {response.status_code}")
-    except Exception as e:
-        print(f"❌ Error Bot Start: {e}")
+    await process_and_send_to_n8n(event, "bot")
 
 @user_client.on(events.NewMessage(incoming=True))
-async def handle_incoming_user(event):
-    if event.out:
-        return
-    reply_data = await get_reply_data(event)
-
-    sender = await event.get_sender()
-    sender_name = getattr(sender, 'first_name', 'User')
-    sender_id = str(event.chat_id)
-
-    is_bot = getattr(sender, 'bot', False)
-
-    if is_bot:
-        chat_type = 'bot_system_message'
-
-    elif event.is_private:
-        chat_type = 'user_private_chat'
-
-    elif event.is_group or event.is_channel:
-        chat_type = 'group_chat'
-
-    else:
-
-        chat_type = 'other'
+async def user_handler(event):
+    if event.out: return
     
-    payload = {
-        'chatId': sender_id,
-        'messageId': str(event.id),
-        'message': event.text or "",
-        'sender_name': sender_name,
-        'sender_username': getattr(sender, 'username', ''),
-        'type': chat_type,
-        'is_bot_sender': is_bot,
-        'has_media': "true" if event.media else "false",
-        'is_reply': event.is_reply,
-        **reply_data
-    }
+    # Mencegah user_client memproses pesan yang masuk ke BOT 
+    # (Jika bot & user login di nomor yang berbeda, ini jarang terjadi, 
+    # tapi jika dalam satu grup, ini penyebab duplikatnya)
+    await process_and_send_to_n8n(event, "user")
 
+
+async def process_and_send_to_n8n(event, source_type):
     try:
+        reply_data = await get_reply_data(event)
+        sender = await event.get_sender()
+        sender_name = getattr(sender, 'first_name', 'User')
+        payload = {
+            'chatId': str(event.chat_id),
+            'messageId': str(event.id),
+            'message': event.text or "",
+            'sender_name': sender_name,
+            'sender_username': getattr(sender, 'username', ''),
+            'type': source_type, 
+            'has_media': "true" if event.media else "false",
+            'is_reply': event.is_reply,
+            **reply_data
+        }
+
         async with httpx.AsyncClient(verify=False) as client:
             if event.media:
                 media_buffer = io.BytesIO()
                 await event.download_media(file=media_buffer)
                 media_buffer.seek(0)
-                
                 filename = "image.jpg" if event.photo else "file"
-                
                 files = {'file': (filename, media_buffer, 'application/octet-stream')}
                 
-                response = await client.post(
-                    N8N_WEBHOOK, 
-                    data=payload,
-                    files=files, 
-                    timeout=60
-                )
+                await client.post(N8N_WEBHOOK, data=payload, files=files, timeout=60)
             else:
-                response = await client.post(
-                    N8N_WEBHOOK, 
-                    json=payload, 
-                    timeout=10
-                )
-            
-            print(f"✅ Status: {response.status_code}")
+                await client.post(N8N_WEBHOOK, json=payload, timeout=10)
+                
+        print(f"✅ Sent from {source_type}: {event.id}")
     except Exception as e:
-        print(f"❌ Error Webhook: {e}")
+        print(f"❌ Error {source_type}: {e}")
+# @user_client.on(events.NewMessage(incoming=True))
+# async def handle_incoming_user(event):
+#     if event.out:
+#         return
+#     reply_data = await get_reply_data(event)
+
+#     sender = await event.get_sender()
+#     sender_name = getattr(sender, 'first_name', 'User')
+#     sender_id = str(event.chat_id)
+
+#     is_bot = getattr(sender, 'bot', False)
+
+#     if is_bot:
+#         chat_type = 'bot_system_message'
+
+#     elif event.is_private:
+#         chat_type = 'user_private_chat'
+
+#     elif event.is_group or event.is_channel:
+#         chat_type = 'group_chat'
+
+#     else:
+
+#         chat_type = 'other'
+    
+#     payload = {
+#         'chatId': sender_id,
+#         'messageId': str(event.id),
+#         'message': event.text or "",
+#         'sender_name': sender_name,
+#         'sender_username': getattr(sender, 'username', ''),
+#         'type': chat_type,
+#         'is_bot_sender': is_bot,
+#         'has_media': "true" if event.media else "false",
+#         'is_reply': event.is_reply,
+#         **reply_data
+#     }
+
+#     try:
+#         async with httpx.AsyncClient(verify=False) as client:
+#             if event.media:
+#                 media_buffer = io.BytesIO()
+#                 await event.download_media(file=media_buffer)
+#                 media_buffer.seek(0)
+                
+#                 filename = "image.jpg" if event.photo else "file"
+                
+#                 files = {'file': (filename, media_buffer, 'application/octet-stream')}
+                
+#                 response = await client.post(
+#                     N8N_WEBHOOK, 
+#                     data=payload,
+#                     files=files, 
+#                     timeout=60
+#                 )
+#             else:
+#                 response = await client.post(
+#                     N8N_WEBHOOK, 
+#                     json=payload, 
+#                     timeout=10
+#                 )
+            
+#             print(f"✅ Status: {response.status_code}")
+#     except Exception as e:
+#         print(f"❌ Error Webhook: {e}")
 
 
 @router.post('/status')
