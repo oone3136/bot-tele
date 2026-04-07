@@ -48,16 +48,37 @@ class MessageRequest(BaseModel):
 @bot_client.on(events.NewMessage(pattern='/start'))
 async def bot_start_handler(event):
     try:
+        reply_data = await get_reply_data(event)
         sender = await event.get_sender()
         chat_id = event.chat_id
         sender_name = getattr(sender, 'first_name', 'User')
+        sender_id = str(event.chat_id)
+
+        is_bot = getattr(sender, 'bot', False)
+
+        if is_bot:
+            chat_type = 'bot_system_message'
+
+        elif event.is_private:
+            chat_type = 'user_private_chat'
+
+        elif event.is_group or event.is_channel:
+            chat_type = 'group_chat'
+
+        else:
+            chat_type = 'other'
         
         payload = {
-            'chatId': str(chat_id),
-            'sender_name': sender_name,
-            'username': getattr(sender, 'username', ''),
-            'type': 'bot_registration', 
-            'text': event.raw_text 
+        'chatId': sender_id,
+        'messageId': str(event.id),
+        'message': event.text or "",
+        'sender_name': sender_name,
+        'sender_username': getattr(sender, 'username', ''),
+        'type': chat_type,
+        'is_bot_sender': is_bot,
+        'has_media': "true" if event.media else "false",
+        'is_reply': event.is_reply,
+        **reply_data
         }
 
         async with httpx.AsyncClient(verify=False) as c:
@@ -147,21 +168,42 @@ async def handle_incoming_user(event):
 async def check_status():
     bot_conn = bot_client.is_connected()
     user_conn = user_client.is_connected()
-    user_auth = await user_client.is_user_authorized() if user_conn else False
+    
+    user_auth = False
+    if user_conn:
+        try:
+            user_auth = await user_client.is_user_authorized()
+        except Exception:
+            user_auth = False
     return {
         'bot_connected': bot_conn,
-        'user_connected': user_conn,
-        'user_authorized': user_auth
+        'user_connected': user_auth, 
+        'user_authorized': user_auth,
     }
 
 @router.post('/login')
 async def login(req: LoginRequest):
-    if not user_client.is_connected():
-        await user_client.connect()
+    session_path = 'sessions/user_jasindo.session'
     
-    # Kirim kode OTP ke nomor HP User Account
-    await user_client.send_code_request(req.phone)
-    return {'status': 'otp_sent', 'message': 'Cek SMS atau Aplikasi Telegram Anda'}
+    try:
+        if user_client.is_connected():
+            await user_client.disconnect()
+        if os.path.exists(session_path):
+            os.remove(session_path)
+            if os.path.exists(f"{session_path}-journal"):
+                os.remove(f"{session_path}-journal")
+            print(f" Session lama '{session_path}' telah dihapus.")
+        await user_client.connect()
+        await user_client.send_code_request(req.phone)
+        
+        return {
+            'status': 'otp_sent', 
+            'message': 'Session dibersihkan. Cek SMS atau Aplikasi Telegram Anda'
+        }
+        
+    except Exception as e:
+        print(f"❌ Error saat login: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.post('/verify')
 async def verify(req: VerifyRequest):
