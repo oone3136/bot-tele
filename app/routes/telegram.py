@@ -24,6 +24,7 @@ print(f"🚀 Running in {APP_ENV} mode. Webhook: {N8N_WEBHOOK}")
 bot_client = TelegramClient(os.path.join(SESSION_DIR, 'bot_official'), API_ID, API_HASH)
 user_client = TelegramClient(os.path.join(SESSION_DIR, 'user_account'), API_ID, API_HASH)
 
+BOT_ID = None
 
 class LoginRequest(BaseModel):
     phone: str
@@ -60,22 +61,18 @@ async def get_reply_data(event):
 async def bot_handler(event):
     await process_and_send_to_n8n(event, "bot_system_message")
 
-@user_client.on(events.NewMessage(incoming=True))
+@user_client.on(events.NewMessage()) 
 async def user_handler(event):
+    global BOT_ID
+    
+    if event.chat_id == BOT_ID:
+        return 
     if event.out: 
         return
 
     sender = await event.get_sender()
-    sender_id = event.sender_id
-    chat_id = event.chat_id
-
-    if chat_id == BOT_ID:
-        return 
-
-    is_sender_bot = getattr(sender, 'bot', False)
-    if is_sender_bot and event.is_private:
+    if getattr(sender, 'bot', False) and event.is_private:
         return
-
     await process_and_send_to_n8n(event, "user_private_chat")
 
 
