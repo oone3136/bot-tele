@@ -11,15 +11,19 @@ router = APIRouter(prefix="/telegram", tags=["Telegram Operations"])
 # --- CONFIG ---
 API_ID = int(os.getenv('TELEGRAM_API_ID', 37801379))
 API_HASH = os.getenv('TELEGRAM_API_HASH', 'e6c362149afcf16c1c10cb53b7cb984a')
-
 APP_ENV = os.getenv('APP_ENV', 'development')
-N8N_WEBHOOK = os.getenv('N8N_WEBHOOK_PROD') if APP_ENV == 'production' else os.getenv('N8N_WEBHOOK_DEV', 'http://localhost:8081/activity/chat')
 
-# --- CLIENT (IN-MEMORY) ---
+N8N_WEBHOOK_DEV = os.getenv('N8N_WEBHOOK_DEV', 'https://n8n.asuransijasindo.co.id/webhook/telegram')
+
+N8N_WEBHOOK_PROD = os.getenv('N8N_WEBHOOK_PROD', 'https://n8n.asuransijasindo.co.id/webhook/telegram-prod')
+
+N8N_WEBHOOK = N8N_WEBHOOK_PROD if APP_ENV == 'production' else N8N_WEBHOOK_DEV
+
+print(f"🚀 Running in {APP_ENV} mode. Webhook: {N8N_WEBHOOK}")
+
 user_client = TelegramClient(MemorySession(), API_ID, API_HASH)
 http_client = httpx.AsyncClient(verify=False, timeout=30)
 
-# --- MODELS (TETAP SAMA) ---
 class LoginRequest(BaseModel):
     phone: str
 
