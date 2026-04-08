@@ -1,5 +1,5 @@
 docker build -t python-bot-service .
-docker run -d -p 8000:8000 --name my-python-app python-bot-service
+docker run -d -p 8080:8080 --name my-python-app python-bot-service
 
 ## untuk menampilkan container yang berjalan
 docker ps
@@ -9,3 +9,9 @@ docker stop bot-container
 ## untuk menghapus images
 docker images
 docker rmi bot-python-me
+
+jalan lewat terminal
+python -m venv venv
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+uvicorn main:app --reload --host 0.0.0.0 --port 8080
