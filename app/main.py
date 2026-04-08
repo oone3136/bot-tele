@@ -13,28 +13,36 @@ logger = logging.getLogger("JasindoService")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("🚀 [PYTHON] Starting Telegram Services...")
+    logger.info("🚀 [PYTHON] Starting Telegram Services (Memory Mode)...")
     try:
         await telegram.start_telegram_clients()
-        app.state.tg_main_task = asyncio.create_task(
-            telegram.bot_client.run_until_disconnected()
+        
+        app.state.tg_user_task = asyncio.create_task(
+            telegram.user_client.run_until_disconnected()
         )
         
-        logger.info("✅ [PYTHON] Telegram Service Initialization complete!")
+        logger.info("✅ [PYTHON] Telegram User Client is Online in Background!")
         
     except Exception as e:
         logger.error(f"❌ [PYTHON] Gagal menyalakan layanan Telegram: {e}")
     
     yield  
-    logger.info("[PYTHON] Disconnecting Telegram Clients...")
-    if hasattr(app.state, 'tg_main_task') and app.state.tg_main_task:
-        app.state.tg_main_task.cancel()
+    
+    logger.info("[PYTHON] Disconnecting Telegram Client...")
+    
+    if hasattr(app.state, 'tg_user_task') and app.state.tg_user_task:
+        app.state.tg_user_task.cancel()
+        try:
+            await app.state.tg_user_task
+        except asyncio.CancelledError:
+            logger.info("⚡ [PYTHON] Background task cancelled successfully.")
 
     try:
-        await telegram.bot_client.disconnect()
-        await telegram.user_client.disconnect()
-    except:
-        pass
+        if telegram.user_client.is_connected():
+            await telegram.user_client.disconnect()
+            logger.info("👋 [PYTHON] User Client Disconnected.")
+    except Exception as e:
+        logger.error(f"⚠️ Error saat disconnect: {e}")
 
 app = FastAPI(title="Unified AI Service Jasindo", lifespan=lifespan)
 

@@ -1,0 +1,38 @@
+# Python bytecode (Sampah eksekusi)
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment lokal (Wajib diignore agar tidak bentrok)
+venv/
+.venv/
+env/
+.env
+
+# Session Telegram (Sangat penting agar tidak terbawa ke Docker)
+**/sessions/*
+*.session
+*.session-journal
+*.session-wal
+*.session-shm
+
+# Library AI & OCR Cache
+.EasyOCR/
+.cache/
+**/torch/
+**/numpy/
+
+# Docker & Logs
+.dockerignore
+Dockerfile
+docker-compose.yml
+*.log
+error.txt
+
+# Git
+.git/
+.gitignore
+
+# OS Junk
+.DS_Store
+Thumbs.db
