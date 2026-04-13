@@ -19,7 +19,7 @@ async def lifespan(app: FastAPI):
         
         await telegram.bot_client.start(bot_token=telegram.BOT_TOKEN)
         
-        logger.info(" Bot Jasindo Online (Fresh Session)!")
+        logger.info(" 🤖 Bot Jasindo Online (Fresh Session)!")
         
         app.state.tg_bot_task = asyncio.create_task(
             telegram.bot_client.run_until_disconnected()
