@@ -1,0 +1,35 @@
+{
+  "brain_logic": {
+    "intent": {
+        "nasabah_tidak_ada": ["tidak ada", "engga ada", "ga ada", "kosong", "sepi", "tutup"],
+      "janji_temu": ["ketemu", "temui", "kunjung", "datang", "lokasi", "alamat"],
+      "cicilan": ["cicil", "nyicil", "tahap", "angsur", "sebagian", "dikit"],
+      "konfirmasi_bayar": ["sudah", "bayar", "transfer", "lunas", "setor"]
+    },
+    "urgensi": {
+      "high": ["urgent", "cepat", "darurat", "sekarang", "tolong", "penting"]
+    },
+    "konfirmasi": {
+      "yes": ["ya", "betul", "oke", "siap", "benar"],
+      "no": ["tidak", "bukan", "salah", "batal"]
+    }
+  },
+  "bot_responses": {
+    "nasabah_tidak_ada": "Waduh, nasabahnya tidak ada ya {nama}? Coba tinggalkan surat pemberitahuan atau hubungi via telepon dulu.",
+    "janji_temu": "Siap {nama}, saya catat rencana kunjungan ke nasabah. Jangan lupa bawa dokumen penagihannya!",
+    "cicilan": "Baik {nama}, pembayaran mencicil saya terima informasinya. Mau cicil berapa dulu hari ini?",
+    "konfirmasi_bayar": "Terima kasih {nama}! Mohon kirim foto bukti transfernya di sini ya.",
+    "tanya_tagihan": "Total tagihan nasabah saat ini adalah {nominal}. Batas waktu hingga {deadline}.",
+    "urgensi_high": "🚨 [PRIORITAS] Baik {nama}, instruksi Anda segera saya teruskan ke tim terkait.",
+    "konfirmasi_yes": "Siap, data sudah saya simpan.",
+    "konfirmasi_no": "Oh maaf salah ya. Mari kita perbaiki bagian mana yang tidak sesuai?",
+    "fallback": "Maaf {nama}, saya kurang paham. Bisa di reply pesan yang terdapat no Invoice. dan mengikuti arahan yang telah diberikan. Terima kasih."
+  },
+  "religi": ["Wa'alaikumussalam {nama}, ada yang bisa dibantu?", "Salam sejahtera {nama}. Bagaimana progres penagihannya?"],
+  "sapaan": {
+    "pagi": ["Selamat pagi {nama}! Ada yang bisa saya bantu?"],
+    "siang": ["Selamat siang {nama}! Ada yang bisa saya bantu?"],
+    "sore": ["Selamat sore {nama}! Ada yang bisa saya bantu?"],
+    "malam": ["Selamat malam {nama}! Ada yang bisa saya bantu?"]
+  }
+}

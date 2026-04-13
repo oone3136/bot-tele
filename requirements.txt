@@ -1,16 +1,11 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.2.1+cpu
-torchvision==0.17.1+cpu
-easyocr==1.7.1
 fastapi
 uvicorn
 pydantic
 httpx
-opencv-python-headless
 numpy
 telethon
 python-dotenv
 thefuzz
 python-Levenshtein
 python-multipart
-Pillow
+Sastrawi
