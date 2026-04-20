@@ -44,28 +44,47 @@ async def forward_to_n8n(payload: dict, files=None):
         else:
             response = await http_client.post(N8N_WEBHOOK, json=payload)
         
-        print(f"✅ [{payload['type']}] Sent to n8n: {response.status_code}")
+        print(f" [{payload['type']}] Sent to n8n: {response.status_code}")
     except Exception as e:
-        print(f"❌ Failed to forward to n8n: {e}")
+        print(f" Failed to forward to n8n: {e}")
 
 async def get_reply_info(event):
     if event.is_reply:
         try:
             reply_msg = await event.get_reply_message()
             if reply_msg:
-                return {
+                data = {
                     'reply_to_msg_id': str(reply_msg.id),
-                    'reply_text': reply_msg.text or ""
+                    'reply_text': reply_msg.text or "",
+                    'is_button_reply': False,
+                    'button_text': None
                 }
-        except: pass
-    return {'reply_to_msg_id': None, 'reply_text': None}
+                
+                if reply_msg.buttons:
+                    for row in reply_msg.buttons:
+                        for button in row:
+                            if event.text == button.text:
+                                data['is_button_reply'] = True
+                                data['button_text'] = button.text
+                                break
+                
+                return data
+        except Exception as e:
+            print(f"Error getting reply info: {e}")
+            
+    return {
+        'reply_to_msg_id': None, 
+        'reply_text': None, 
+        'is_button_reply': False, 
+        'button_text': None
+    }
 
 @bot_client.on(events.NewMessage(incoming=True)) 
 async def bot_handler(event):
     sender = await event.get_sender()
     if sender and sender.bot: return 
 
-    print(f"📩 Pesan Masuk: {event.raw_text}")
+    print(f" Pesan Masuk: {event.raw_text}")
     reply_data = await get_reply_info(event)
     
     payload = {
