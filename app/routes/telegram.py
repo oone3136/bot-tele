@@ -152,7 +152,8 @@ async def send_via_bot(req: MessageRequest):
             msg_text = req.message.get('text', '')
             raw_buttons = req.message.get('buttons', [])
             if raw_buttons:
-                buttons = [[Button.inline(b.get('text'), b.get('id'))] for b in raw_buttons]
+                all_buttons = [Button.inline(b.get('text'), b.get('id')) for b in raw_buttons]
+                buttons = [all_buttons[i:i + 2] for i in range(0, len(all_buttons), 2)]
         else:
             msg_text = str(req.message)
 
